@@ -1,0 +1,18 @@
+{
+  "settings": {
+    "contact": "Have a question or inquiry? Send me a message on Instagram.",
+    "email": ""
+  },
+  "categories": [
+    {
+      "id": "sports",
+      "name": "Sports"
+    }
+  ],
+  "photos": [],
+  "sports": [
+    "Basketball",
+    "Football",
+    "Soccer"
+  ]
+}
