@@ -1,0 +1,42 @@
+/* Liquid glass: a clear tint, a bright lit edge on top and a soft shadow under each control.
+   Real blur is kept for the few large floating pieces; blurring dozens of small ones makes scrolling stutter. */
+:root{
+ --lg:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.04) 48%,rgba(255,255,255,.1));
+ --lg-dark:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.02) 50%,rgba(255,255,255,.07)),rgba(14,4,7,.46);
+ --lg-red:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 48%,rgba(255,255,255,.08)),linear-gradient(120deg,rgba(196,14,50,.94),rgba(122,6,30,.86));
+ --lg-white:linear-gradient(180deg,#fff,rgba(255,255,255,.86) 55%,rgba(255,255,255,.95));
+ --lg-line:rgba(255,255,255,.2);
+ --lg-lit:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.14),inset 0 0 14px rgba(255,255,255,.07),0 6px 20px rgba(0,0,0,.28);
+ --lg-blur:blur(18px) saturate(1.8)}
+
+/* website */
+.nav,.caption,.round,.day-list,.card-cta{-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur)}
+.nav,.caption,.card-cta,.day-list{background:var(--lg-dark);border:1px solid var(--lg-line);box-shadow:var(--lg-lit)}
+.day-list{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(26,6,11,.78)}
+.round,.filters,.roles li,.day-menu .day-button{background:var(--lg);border:1px solid var(--lg-line);box-shadow:var(--lg-lit)}
+.round:hover{background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.1) 50%,rgba(255,255,255,.2))}
+.nav a:hover,.filters button:not([aria-pressed=true]):hover{background:var(--lg);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.filters button[aria-pressed=true]{background:var(--lg-white);color:#14030a;box-shadow:inset 0 1px 0 #fff,inset 0 -2px 6px rgba(120,10,35,.18),0 4px 14px rgba(0,0,0,.28)}
+.day-menu.filters{padding:0;border:0;background:none;box-shadow:none}
+.day-menu .day-button{padding:12px 22px}
+.nav a.ig,.roles li.commit{background:var(--lg-red);border:1px solid rgba(255,255,255,.26);box-shadow:var(--lg-lit)}
+.cta{background:var(--lg-white);border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 #fff,inset 0 -3px 10px rgba(150,10,40,.16),0 10px 28px rgba(0,0,0,.32)}
+.cta.more{border:1px solid rgba(255,255,255,.9)}
+.tile .when,.play{background:var(--lg-dark);border:1px solid var(--lg-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 10px rgba(0,0,0,.3)}
+.tile button.when[aria-pressed=true]{background:var(--lg-white)}
+.badge{background:var(--lg-red);box-shadow:var(--lg-lit)}
+
+/* Studio */
+button:not(header button,.star,.pick,.art,.round,.cta,.filters button,.day-list button,.dots button,.open,.when,.tile button){background:var(--lg);border:1px solid var(--lg-line);box-shadow:var(--lg-lit)}
+button.primary,.drop input::file-selector-button{background:var(--lg-red)!important;border:1px solid rgba(255,255,255,.26)!important;box-shadow:var(--lg-lit)}
+.tabs,.chips{background:var(--lg-dark);border:1px solid var(--lg-line);box-shadow:var(--lg-lit)}
+.tabs button:not(header button),.chips button:not(header button){background:none;border:0;box-shadow:none}
+.tabs button[aria-pressed=true]:not(header button),.chips button[aria-pressed=true]:not(header button){background:var(--lg-white);box-shadow:inset 0 1px 0 #fff,0 4px 14px rgba(0,0,0,.28)}
+.panel{background:var(--lg-dark);border:1px solid var(--lg-line);box-shadow:var(--lg-lit)}
+input:not([type=file]),select,.field .field-button{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.09)),rgba(14,4,7,.55);border:1px solid var(--lg-line);box-shadow:inset 0 2px 8px rgba(0,0,0,.3),inset 0 -1px 0 rgba(255,255,255,.14)}
+dialog,.publish,.toast,.pop{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03) 45%,rgba(255,255,255,.05)),rgba(31,9,15,.8);-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);border:1px solid var(--lg-line);box-shadow:var(--lg-lit)}
+.pop button:not(header button,.star,.pick,.art){background:none;border:1px solid transparent;box-shadow:none}
+.pop button:hover:not(header button,.star,.pick,.art){background:var(--lg)}
+.pop .option[aria-pressed=true]:not(header button),.pop .cal-day[aria-pressed=true]:not(header button){background:var(--lg-red)}
+.card .star,.card .art{background:var(--lg-dark);border:1px solid var(--lg-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 10px rgba(0,0,0,.3)}
+.card .star[aria-pressed=true],.card .art[aria-pressed=true]{background:var(--lg-red)}

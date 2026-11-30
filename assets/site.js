@@ -334,4 +334,8 @@ fetch('data/photos.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0;
   $('star-filter').hidden = !shots.some(p => p.starred);
   $('graphics').hidden = $('graphics-link').hidden = !art.length;
   buildHero(); buildBand(); render();
-}).catch(() => { $('note').hidden = false; $('note').textContent = 'The photos could not load. Refresh the page to try again.'; });
+  // lift the loading screen once the fonts, first slide and first row of pictures are ready
+  const first = [$('stage').querySelector('.front'), ...[...$('grid').querySelectorAll('img')].slice(0, 6)].filter(Boolean);
+  first.forEach(m => m.loading = 'eager');
+  Promise.all([document.fonts.ready, ...first.map(m => m.decode().catch(() => {}))]).then(() => window.reveal?.());
+}).catch(() => { window.reveal?.(); $('note').hidden = false; $('note').textContent = 'The photos could not load. Refresh the page to try again.'; });
