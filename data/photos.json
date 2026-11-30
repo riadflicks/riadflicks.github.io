@@ -1014,7 +1014,7 @@
       "category": "sports",
       "tag": "Football",
       "title": "",
-      "starred": false,
+      "starred": true,
       "small": true,
       "shot": "2026-10-16",
       "sha": "9a7b010b4069aabdc92b65036312ffcb40ddb6a6",
@@ -1110,7 +1110,7 @@
       "category": "sports",
       "tag": "Football",
       "title": "",
-      "starred": false,
+      "starred": true,
       "small": true,
       "shot": "2026-10-16",
       "sha": "ec665fad7ae0405e31fcb73427000ebf08921a8d",
@@ -1142,11 +1142,12 @@
       "category": "sports",
       "tag": "Football",
       "title": "",
-      "starred": false,
+      "starred": true,
       "small": true,
       "shot": "2026-10-16",
       "sha": "feb0188a153462c8a48806d321454ec659c33070",
-      "date": "2026-10-22T18:28:38.000Z"
+      "date": "2026-10-22T18:28:38.000Z",
+      "graphic": true
     },
     {
       "id": "mx3mdbycvhawh",
