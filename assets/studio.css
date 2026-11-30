@@ -101,3 +101,5 @@ dialog .pop.cal{margin-inline:auto}
 #speed{margin-bottom:14px}
 #speed[hidden]{display:none}
 .thumbs video{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px;background:#17090c}
+.offscreen{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1}
+.cards{-webkit-user-select:none;user-select:none}

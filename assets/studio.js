@@ -114,6 +114,18 @@ const sportValue = id => $(id).value === OTHER ? $(id + '-new').value.trim() : $
 
 const picked = new Set();
 const chosen = () => draft.photos.filter(p => picked.has(p.id));
+// Shift-click: everything from the last photo clicked to this one, in the order on screen
+let anchor = '';
+function pickPhoto(id, range) {
+  const buttons = [...$('cards').querySelectorAll('.pick')], ids = buttons.map(b => b.dataset.id);
+  const on = !picked.has(id), to = ids.indexOf(id);
+  const from = range && picked.size && ids.includes(anchor) ? ids.indexOf(anchor) : to;
+  for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
+    on ? picked.add(ids[i]) : picked.delete(ids[i]);
+    buttons[i].setAttribute('aria-pressed', on);
+  }
+  anchor = id; updateBar();
+}
 
 // --- Upload and Your photos are separate screens
 function show(view) {
@@ -171,10 +183,8 @@ function card(p, extra) {
   const img = el('img', { alt: '', loading: 'lazy', src: isNew ? pending.get(p.id).url : rethumbs.get(p.id)?.url || thumbURL(p) });
   const pick = el('button', { className: 'pick', type: 'button', ariaLabel: 'Select ' + name }, img);
   pick.setAttribute('aria-pressed', picked.has(p.id));
-  pick.onclick = () => {
-    picked.has(p.id) ? picked.delete(p.id) : picked.add(p.id);
-    pick.setAttribute('aria-pressed', picked.has(p.id)); updateBar();
-  };
+  pick.dataset.id = p.id;
+  pick.onclick = e => pickPhoto(p.id, e.shiftKey);
   const star = el('button', { className: 'star', type: 'button', ariaLabel: 'Highlight ' + name, textContent: p.starred ? '\u2605' : '\u2606' });
   star.setAttribute('aria-pressed', !!p.starred);
   star.onclick = () => { p.starred = !p.starred; render(); };
@@ -303,6 +313,7 @@ async function askDate(files) {
 $('d-cancel').onclick = () => $('dater').close();
 $('dater').onclose = () => { waiting = null; };
 $('dater').querySelector('form').onsubmit = () => {
+  readyAudio();
   const { files, dates } = waiting, day = $('shot').value;
   addFiles(files, dates.map(d => d || day));
 };
@@ -374,36 +385,107 @@ async function coverFrame(src) {
   return img;
 }
 
+// Videos over the limit are re-recorded smaller in the browser. This runs at playing speed.
+const LIMIT = 50e6;
+let audio; // started from a tap, which browsers require before they will handle sound
+function readyAudio() { try { audio ||= new AudioContext(); audio.resume(); } catch {} }
+
+async function shrinkVideo(file, src, progress) {
+  const type = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', 'video/mp4;codecs="avc1.4d0028,mp4a.40.2"', 'video/mp4;codecs="avc1.42E01E,mp4a.40.2"'].find(t => window.MediaRecorder?.isTypeSupported(t));
+  if (!type) throw new Error('this browser cannot shrink videos');
+  const v = el('video', { muted: true, playsInline: true, preload: 'auto', className: 'offscreen' }), c = el('canvas', { className: 'offscreen' });
+  document.body.append(v, c);
+  let recorder, sound, onHide;
+  try {
+    await new Promise((ok, fail) => { v.onloadeddata = ok; v.onerror = () => fail(new Error('could not be opened')); v.src = src; });
+    // aim a little under the limit, never above what looks good at 1080p
+    const bits = Math.min(10e6, LIMIT * .85 * 8 / v.duration - 192e3);
+    if (!(bits >= 2.5e6)) throw new Error('too long to shrink');
+    const k = Math.min(1, 1080 / Math.min(v.videoWidth, v.videoHeight), 1920 / Math.max(v.videoWidth, v.videoHeight));
+    c.width = Math.round(v.videoWidth * k / 2) * 2; c.height = Math.round(v.videoHeight * k / 2) * 2;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    const draw = () => g.drawImage(v, 0, 0, c.width, c.height);
+    draw();
+    const stream = c.captureStream();
+    try { // the sound is fed straight into the recording, not out of the speakers
+      const buffer = await audio.decodeAudioData(await file.arrayBuffer());
+      const out = audio.createMediaStreamDestination();
+      sound = audio.createBufferSource(); sound.buffer = buffer; sound.connect(out);
+      stream.addTrack(out.stream.getAudioTracks()[0]);
+    } catch { sound = null; } // a clip with no sound
+    recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: Math.round(bits), audioBitsPerSecond: 192000 });
+    const parts = [];
+    recorder.ondataavailable = e => parts.push(e.data);
+    const stopped = new Promise((ok, fail) => { recorder.onstop = ok; recorder.onerror = () => fail(new Error('recording failed')); });
+    let frames = 0;
+    const frame = () => {
+      if (v.ended) return;
+      frames++; draw(); progress(Math.min(99, Math.round(v.currentTime / v.duration * 100)));
+      v.requestVideoFrameCallback ? v.requestVideoFrameCallback(frame) : requestAnimationFrame(frame);
+    };
+    const ended = new Promise(ok => v.onended = ok);
+    await v.play();
+    recorder.start(1000); sound?.start(0, v.currentTime); frame();
+    // switching tabs would freeze the picture, so everything waits until you are back
+    onHide = () => {
+      if (document.hidden) { v.pause(); recorder.pause(); audio.suspend(); }
+      else { audio.resume(); recorder.resume(); v.play(); }
+    };
+    document.addEventListener('visibilitychange', onHide);
+    await ended;
+    recorder.stop(); await stopped;
+    if (frames < v.duration * 20) throw new Error('came out choppy'); // better no video than a stuttering one
+    const blob = new Blob(parts, { type: 'video/mp4' });
+    if (!blob.size || blob.size > LIMIT) throw new Error('still too big');
+    return blob;
+  } finally {
+    if (onHide) document.removeEventListener('visibilitychange', onHide);
+    try { sound?.stop(); } catch {}
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    v.removeAttribute('src'); v.load(); v.remove(); c.remove();
+  }
+}
+
 async function addFiles(files, days) {
   const bad = [], big = [];
+  let shrunk = 0;
+  $('files').disabled = true;
   let count = 0;
   for (const file of files) {
     $('progress').textContent = `Adding ${++count} of ${files.length}`;
     const src = URL.createObjectURL(file);
     try {
       const video = isVideo(file);
-      if (video && file.size > 50e6) { big.push(`${file.name} (${Math.round(file.size / 1e6)} MB)`); URL.revokeObjectURL(src); continue; }
+      let smaller;
+      if (video && file.size > LIMIT) {
+        try {
+          smaller = await shrinkVideo(file, src, done => $('progress').textContent = `Shrinking video ${count} of ${files.length}: ${done}%. Keep this tab open and in front.`);
+          shrunk++;
+        } catch { big.push(`${file.name} (${Math.round(file.size / 1e6)} MB)`); URL.revokeObjectURL(src); continue; }
+      }
       let img;
       if (video) img = await coverFrame(src); else { img = new Image(); img.src = src; await img.decode(); }
       const view = await resize(img, 2560, .88), thumb = await resize(img, 1080, .8);
-      const ext = /\.mov$/i.test(file.name) ? 'mov' : 'mp4';
-      const original = video ? { blob: new Blob([cleanVideo(new Uint8Array(await file.arrayBuffer()))], { type: ext === 'mov' ? 'video/quicktime' : 'video/mp4' }), ext }
+      const ext = !smaller && /\.mov$/i.test(file.name) ? 'mov' : 'mp4';
+      const original = video ? { blob: new Blob([cleanVideo(new Uint8Array(await (smaller || file).arrayBuffer()))], { type: ext === 'mov' ? 'video/quicktime' : 'video/mp4' }), ext }
         : await originalFile(file) || { blob: (await resize(img, Infinity, .97)).blob, ext: 'jpg' };
       if (original.blob.size > 70e6) throw new Error('too large');
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-      const shot = days[count - 1], sha = await fingerprint(original.blob);
+      const shot = days[count - 1], sha = await fingerprint(smaller ? file : original.blob);
       pending.set(id, { view: view.blob, original: original.blob, thumb: thumb.blob, url: URL.createObjectURL(thumb.blob) });
       draft.photos.push({ id, file: `photos/${id}.jpg`, thumb: `photos/${id}-small.jpg`, full: `photos/${id}-original.${original.ext}`, w: view.w, h: view.h, category: $('cat').value, tag: sportValue('tag'), title: '', starred: false, ...(video && { video: true }), small: true, shot, sha, date: new Date(file.lastModified).toISOString() });
     } catch { bad.push(file.name); }
     URL.revokeObjectURL(src);
   }
   $('progress').textContent = '';
+  $('files').disabled = false;
   // jump to the new photos, ready to star and publish
   if (files.length > bad.length + big.length) { Object.assign(filter, { sport: '', date: '', art: false, video: false, star: false }); picked.clear(); render(); show('library'); }
   else render();
   askDuplicates(draft.photos.slice(draft.photos.length - (files.length - bad.length - big.length)));
-  if (big.length) toast(`Too big: ${big.join(', ')}. Videos must be under 50 MB. Export at 1080p, about 10,000 kb/s, and add again.`);
-  else if (bad.length) toast(`Could not add ${bad.join(', ')}. Photos: JPEG or PNG under 70 MB. Videos: MP4 (H.264) under 50 MB.`);
+  if (big.length) toast(`Could not shrink ${big.join(', ')}. Export it at 1080p, about 10,000 kb/s, under 50 MB, and add it again.`);
+  else if (!bad.length && shrunk) toast('Video shrunk to fit. Check it plays well, then publish.');
+  if (!big.length && bad.length) toast(`Could not add ${bad.join(', ')}. Photos: JPEG or PNG under 70 MB. Videos: MP4 (H.264) under 50 MB.`);
 }
 
 const base64 = blob => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = fail; r.readAsDataURL(blob); });

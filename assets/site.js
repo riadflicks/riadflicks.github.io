@@ -33,11 +33,28 @@ function showHero(i) {
   cap.textContent = text; cap.hidden = !text;
 }
 
+// Slideshow: starred photos only, the newest one from every sport. With three sports or fewer, Football then
+// Basketball fill the extra places up to five. Graphics and videos stay out.
+function slideshow() {
+  // newest game date first, then newest upload
+  const newest = (a, b) => (b.shot || b.date.slice(0, 10)).localeCompare(a.shot || a.date.slice(0, 10)) || b.date.localeCompare(a.date);
+  const sorted = shots.filter(p => p.starred).sort(newest);
+  // nothing starred yet: show the newest photo rather than an empty space
+  if (!sorted.length) return [...shots].sort(newest).slice(0, 1);
+  const bySport = new Map();
+  for (const p of sorted) if (p.tag) bySport.has(p.tag) ? bySport.get(p.tag).push(p) : bySport.set(p.tag, [p]);
+  if (!bySport.size) return sorted.slice(0, 5);
+  const first = ['Football', 'Basketball'], rank = s => first.includes(s) ? first.indexOf(s) : first.length;
+  const groups = [...bySport.keys()].sort((a, b) => rank(a) - rank(b)).map(s => bySport.get(s));
+  const size = groups.length > 3 ? groups.length : Math.min(5, groups.flat().length);
+  const out = [];
+  for (let round = 0; out.length < size; round++)
+    for (const g of groups) if (g[round] && out.length < size) out.push(g[round]);
+  return out;
+}
+
 function buildHero() {
-  // The 5 most recent highlights: newest game date first, then newest upload
-  const newest = (a, b) => (b.shot || b.date).localeCompare(a.shot || a.date) || b.date.localeCompare(a.date);
-  const starred = data.photos.filter(p => p.starred && !p.video).sort(newest).slice(0, 5);
-  highlights = starred.length ? starred : [...shots].sort(newest).slice(0, 1);
+  highlights = slideshow();
   if (!highlights.length) {
     $('stage').replaceChildren(el('div', { className: 'empty-stage' }, el('h2', { textContent: 'First photos coming soon' }), el('p', { textContent: 'Follow @riadflicks on Instagram in the meantime.' })));
     return;
@@ -51,7 +68,7 @@ function buildHero() {
   });
   $('stage').replaceChildren(...slides, el('span', { className: 'caption' }));
   $('dots').replaceChildren(...highlights.map((p, i) => {
-    const d = el('button', { ariaLabel: 'Show highlight ' + (i + 1) }, el('span'));
+    const d = el('button', { ariaLabel: 'Show slide ' + (i + 1) }, el('span'));
     d.onclick = () => showHero(i); return d;
   }));
   $('bar').hidden = highlights.length < 2;
