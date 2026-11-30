@@ -23,7 +23,9 @@ let paused = calm;
 function showHero(i) {
   hero = (i + highlights.length) % highlights.length;
   [...$('stage').querySelectorAll('.slide')].forEach((s, n) => {
-    const on = n === hero;
+    const on = n === hero, front = s.querySelector('.front');
+    // the picture being left fades out at the size it had reached, instead of snapping back
+    if (on) front.style.transform = ''; else if (s.classList.contains('on')) front.style.transform = getComputedStyle(front).transform;
     if (on) s.querySelectorAll('img[data-src]').forEach(m => { m.src = m.dataset.src; delete m.dataset.src; });
     s.classList.toggle('on', on); s.tabIndex = on ? 0 : -1; s.setAttribute('aria-hidden', !on);
   });
@@ -50,6 +52,29 @@ function slideshow() {
   const out = [];
   for (let round = 0; out.length < size; round++)
     for (const g of groups) if (g[round] && out.length < size) out.push(g[round]);
+  return out;
+}
+
+// A plain shuffle often bunches one sport together, so the grid is mixed: still random,
+// but at most two of the same sport in a row while the other sports can keep up
+function mix(items) {
+  const bySport = new Map();
+  for (const p of items) bySport.has(p.tag) ? bySport.get(p.tag).push(p) : bySport.set(p.tag, [p]);
+  const out = [];
+  while (out.length < items.length) {
+    const rest = items.length - out.length;
+    // two in a row at most; more only when one sport outnumbers the rest too far for that
+    const big = Math.max(...[...bySport.values()].map(g => g.length));
+    const cap = Math.max(2, Math.ceil(big / (rest - big + 1)));
+    const last = out.at(-1)?.tag, run = out.length >= cap && out.slice(-cap).every(p => p.tag === last);
+    let open = [...bySport].filter(([tag, g]) => g.length && !(run && tag === last));
+    if (!open.length) open = [...bySport].filter(([, g]) => g.length);
+    // a sport with far more photos left goes now, so it doesn't pile up at the end
+    const urgent = open.find(([, g]) => g.length > cap * (rest - g.length));
+    let n = Math.random() * open.reduce((sum, [, g]) => sum + g.length, 0);
+    const [, group] = urgent || open.find(([, g]) => (n -= g.length) < 0) || open[0];
+    out.push(group.shift()); // the list arrived shuffled, so the next one is a random one
+  }
   return out;
 }
 
@@ -286,7 +311,7 @@ fetch('data/photos.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0;
     [data.photos[i], data.photos[j]] = [data.photos[j], data.photos[i]];
   }
   clips = data.photos.filter(p => p.video); const stills = data.photos.filter(p => !p.video);
-  shots = stills.filter(p => !p.graphic); art = stills.filter(p => p.graphic);
+  shots = mix(stills.filter(p => !p.graphic)); art = stills.filter(p => p.graphic);
   $('videos').hidden = $('videos-link').hidden = !clips.length;
   const used = data.categories.filter(c => shots.some(p => p.category === c.id));
   if (used.length > 1) $('kind').textContent = used.map(c => c.name).join(', ') + ' photography';
