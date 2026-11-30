@@ -96,3 +96,8 @@ dialog .pop.cal{margin-inline:auto}
 .card .dupe{position:absolute;left:50%;translate:-50% 0;top:56px;padding:4px 12px;border-radius:99px;background:#fff;color:#8a0722;font-size:12px;font-weight:800;pointer-events:none}
 .card:has(.dupe) .pick:not([aria-pressed=true]){border-color:var(--rose)}
 .choices span{display:flex;gap:8px}
+#d-same{display:block;width:100%;margin-bottom:14px;padding-block:13px;border-color:var(--rose)!important}
+#d-same[hidden],#d-from-box[hidden]{display:none}
+#speed{margin-bottom:14px}
+#speed[hidden]{display:none}
+.thumbs video{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px;background:#17090c}

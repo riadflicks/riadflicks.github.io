@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-let data, shots = [], art = [], cat = 'all', tag = 'all', onlyStar = false, photoDay = '', artDay = '', hero = 0, highlights = [], list = [], at = 0;
+let data, shots = [], art = [], clips = [], cat = 'all', tag = 'all', onlyStar = false, photoDay = '', artDay = '', clipDay = '', hero = 0, highlights = [], list = [], at = 0;
 
 const catName = id => data.categories.find(c => c.id === id)?.name || '';
 // "2026-10-16" shows as "Oct 16"; the year only appears once it is no longer the current one
@@ -9,7 +9,7 @@ function day(p) {
   const d = new Date(p.shot + 'T12:00:00');
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 }
-const label = p => [p.title, p.tag].filter(Boolean).join(', ') || catName(p.category) + (p.graphic ? ' graphic' : ' photo');
+const label = p => [p.title, p.tag].filter(Boolean).join(', ') || catName(p.category) + (p.video ? ' video' : p.graphic ? ' graphic' : ' photo');
 
 function fitMark() {
   const m = $('mark'); m.style.fontSize = '100px';
@@ -36,7 +36,7 @@ function showHero(i) {
 function buildHero() {
   // The 5 most recent highlights: newest game date first, then newest upload
   const newest = (a, b) => (b.shot || b.date).localeCompare(a.shot || a.date) || b.date.localeCompare(a.date);
-  const starred = data.photos.filter(p => p.starred).sort(newest).slice(0, 5);
+  const starred = data.photos.filter(p => p.starred && !p.video).sort(newest).slice(0, 5);
   highlights = starred.length ? starred : [...shots].sort(newest).slice(0, 1);
   if (!highlights.length) {
     $('stage').replaceChildren(el('div', { className: 'empty-stage' }, el('h2', { textContent: 'First photos coming soon' }), el('p', { textContent: 'Follow @riadflicks on Instagram in the meantime.' })));
@@ -81,7 +81,7 @@ setTimeout(() => {
 function buildBand() {
   // only real tags from the photos, mixed with the brand name
   let words = [...new Set([...(data.sports || []), ...data.photos.map(p => p.tag).filter(Boolean)]), '@riadflicks', 'Riad Muallem'];
-  while (words.length < 8) words = words.concat(words);
+  while (words.length < 5) words = words.concat(words);
   $('track').replaceChildren(...words.concat(words).map(textContent => el('span', { textContent })));
 }
 
@@ -113,6 +113,8 @@ function render(instant) {
   dayMenu($('day'), inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred)).map(p => p.shot), photoDay, pickPhotoDay);
   $('graphic-grid').replaceChildren(...tiles(art.filter(p => !artDay || p.shot === artDay), instant, artDay, pickArtDay));
   dayMenu($('art-day'), art.map(p => p.shot), artDay, pickArtDay);
+  $('video-grid').replaceChildren(...tiles(clips.filter(p => !clipDay || p.shot === clipDay), instant, clipDay, pickClipDay));
+  dayMenu($('clip-day'), clips.map(p => p.shot), clipDay, pickClipDay);
   $('note').hidden = list.length > 0;
   $('note').textContent = !shots.length ? 'No photos posted yet. Check back soon.' : tag !== 'all' && !inCat.some(p => p.tag === tag) ? `${tag} photos are coming soon.` : 'No photos match these filters. Choose a different one.';
 }
@@ -124,6 +126,7 @@ function tiles(items, instant, picked, pickDay) {
       el('span', { className: 'pic' }, el('img', { src: p.thumb, alt: label(p), width: p.w, height: p.h, loading: 'lazy' })));
     open.onclick = () => openBox(items, i);
     const b = el('div', { className: 'tile' }, open);
+    if (p.video) open.firstChild.append(el('span', { className: 'play', ariaHidden: 'true' }));
     if (p.starred) open.firstChild.append(el('span', { className: 'badge', textContent: '★', title: 'Highlight' }));
     if (p.shot) {
       open.ariaLabel += ', ' + day(p);
@@ -152,6 +155,7 @@ function pickDay(section, set, value) {
 }
 const pickPhotoDay = v => pickDay('work', x => photoDay = x, v);
 const pickArtDay = v => pickDay('graphics', x => artDay = x, v);
+const pickClipDay = v => pickDay('videos', x => clipDay = x, v);
 
 // Game date menu, styled like the other filters. Newest date first.
 function dayMenu(box, dates, value, pick) {
@@ -181,7 +185,12 @@ addEventListener('pointerdown', e => document.querySelectorAll('.day-menu.open')
 let boxList = [];
 function paint() {
   const p = boxList[at];
-  const img = $('lb-img'); img.classList.remove('swap');
+  const img = $('lb-img'), video = $('lb-video'); img.classList.remove('swap');
+  video.pause(); video.hidden = !p.video; img.hidden = !!p.video;
+  if (p.video) {
+    img.onload = null; video.poster = p.file; video.src = p.full; video.setAttribute('aria-label', label(p));
+    video.play().catch(() => {}); // the play button is there if the browser waits for a tap
+  } else { video.removeAttribute('src'); video.load(); }
   img.onload = () => {
     void img.offsetWidth; img.classList.add('swap');
     img.onload = null;
@@ -190,13 +199,13 @@ function paint() {
     sharp.onload = () => { if (boxList[at] === p && $('lb').open) img.src = p.full; };
     sharp.src = p.full;
   };
-  img.src = p.file; $('lb-img').alt = label(p);
+  if (!p.video) img.src = p.file; $('lb-img').alt = label(p);
   $('lb-cap').textContent = `${p.starred ? '★ ' : ''}${[label(p), day(p)].filter(Boolean).join(', ')} (${at + 1} of ${boxList.length})`;
 }
 const step = d => { at = (at + d + boxList.length) % boxList.length; paint(); };
 function openBox(items, i) { boxList = items; at = i; paint(); $('lb').showModal(); document.body.style.overflow = 'hidden'; $('highlights').classList.add('paused'); }
 
-$('lb').onclose = () => { document.body.style.overflow = ''; $('highlights').classList.toggle('paused', paused); };
+$('lb').onclose = () => { $('lb-video').pause(); document.body.style.overflow = ''; $('highlights').classList.toggle('paused', paused); };
 // fade out before closing, for both the button and the Escape key
 function closeBox() {
   if (calm) return $('lb').close();
@@ -241,7 +250,9 @@ fetch('data/photos.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0;
     const j = Math.floor(Math.random() * (i + 1));
     [data.photos[i], data.photos[j]] = [data.photos[j], data.photos[i]];
   }
-  shots = data.photos.filter(p => !p.graphic); art = data.photos.filter(p => p.graphic);
+  clips = data.photos.filter(p => p.video); const stills = data.photos.filter(p => !p.video);
+  shots = stills.filter(p => !p.graphic); art = stills.filter(p => p.graphic);
+  $('videos').hidden = $('videos-link').hidden = !clips.length;
   const used = data.categories.filter(c => shots.some(p => p.category === c.id));
   if (used.length > 1) $('kind').textContent = used.map(c => c.name).join(', ') + ' photography';
   if (d.settings?.contact) $('contact-line').textContent = d.settings.contact;

@@ -124,8 +124,8 @@ function show(view) {
 }
 
 // --- filters. Changing one clears the selection, so nothing hidden can be edited or deleted
-const filter = { sport: '', date: '', art: false, star: false };
-const matches = p => (!filter.sport || p.tag === filter.sport) && (!filter.date || p.shot === filter.date) && (!filter.art || p.graphic) && (!filter.star || p.starred);
+const filter = { sport: '', date: '', art: false, video: false, star: false };
+const matches = p => (!filter.sport || p.tag === filter.sport) && (!filter.date || p.shot === filter.date) && (!filter.art || p.graphic) && (!filter.video || p.video) && (!filter.star || p.starred);
 const visible = () => draft.photos.filter(matches);
 function setFilter(change) { Object.assign(filter, change); picked.clear(); render(); }
 function drawFilters() {
@@ -141,15 +141,34 @@ function drawFilters() {
   if (!dates.includes(filter.date)) filter.date = '';
   $('f-date').replaceChildren(el('option', { value: '', textContent: 'All dates' }), ...dates.map(d => el('option', { value: d, textContent: new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) })));
   $('f-date').value = filter.date;
-  $('f-art').setAttribute('aria-pressed', filter.art); $('f-star').setAttribute('aria-pressed', filter.star);
+  $('f-art').setAttribute('aria-pressed', filter.art); $('f-video').setAttribute('aria-pressed', filter.video); $('f-star').setAttribute('aria-pressed', filter.star);
   $('filterbar').hidden = !draft.photos.length;
 }
 
 // One thumbnail per photo: tap it to select, tap the star to highlight
+const rethumbs = new Map(); // id -> { blob, url } smaller grid pictures waiting to be published
+const slow = () => draft.photos.filter(p => !p.small && !pending.has(p.id));
+$('speed').onclick = async () => {
+  const todo = slow(); $('speed').disabled = true;
+  let n = 0, failed = 0;
+  for (const p of todo) {
+    $('speed').textContent = `Shrinking ${++n} of ${todo.length}`;
+    try {
+      const r = await fetch(thumbURL(p)); if (!r.ok) throw 0;
+      const src = URL.createObjectURL(await r.blob()), img = new Image(); img.src = src; await img.decode();
+      const { blob } = await resize(img, 1080, .8); URL.revokeObjectURL(src);
+      rethumbs.set(p.id, { blob, url: URL.createObjectURL(blob) });
+      p.thumb = `photos/${p.id}-grid.jpg`; p.small = true;
+    } catch { failed++; }
+  }
+  $('speed').disabled = false; render();
+  toast(failed ? `${failed} could not be read. Try again in a minute.` : 'Done. Click Publish to put the faster pictures on your site.');
+};
+
 function card(p, extra) {
   const isNew = pending.has(p.id);
   const name = [p.title, p.tag, p.shot].filter(Boolean).join(', ') || 'Photo';
-  const img = el('img', { alt: '', loading: 'lazy', src: isNew ? pending.get(p.id).url : thumbURL(p) });
+  const img = el('img', { alt: '', loading: 'lazy', src: isNew ? pending.get(p.id).url : rethumbs.get(p.id)?.url || thumbURL(p) });
   const pick = el('button', { className: 'pick', type: 'button', ariaLabel: 'Select ' + name }, img);
   pick.setAttribute('aria-pressed', picked.has(p.id));
   pick.onclick = () => {
@@ -164,7 +183,7 @@ function card(p, extra) {
   art.setAttribute('aria-pressed', !!p.graphic);
   art.onclick = () => { if (p.graphic) delete p.graphic; else p.graphic = true; render(); };
   const info = [p.tag, p.shot && new Date(p.shot + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(', ');
-  const box = el('div', { className: 'card' + (isNew ? ' new' : '') }, pick, art, star, el('span', { className: 'info', textContent: (isNew ? 'New. ' : '') + info }));
+  const box = el('div', { className: 'card' + (isNew ? ' new' : '') }, pick, ...(p.video ? [] : [art]), star, el('span', { className: 'info', textContent: (isNew ? 'New. ' : '') + (p.video ? 'Video. ' : '') + info }));
   if (extra) box.append(el('span', { className: 'dupe', textContent: 'Duplicate' }));
   return box;
 }
@@ -176,6 +195,7 @@ function render() {
   for (const id of picked) if (!draft.photos.some(p => p.id === id)) picked.delete(id);
   drawFilters();
   const sorted = visible().sort((a, b) => pending.has(b.id) - pending.has(a.id) || (b.shot || '').localeCompare(a.shot || '') || b.date.localeCompare(a.date));
+  $('speed').hidden = !slow().length; $('speed').textContent = 'Speed up my site';
   const extra = duplicates();
   $('cards').replaceChildren(...sorted.map(p => card(p, extra.has(p.id))));
   $('empty').hidden = sorted.length > 0;
@@ -227,7 +247,7 @@ $('e-cancel').onclick = () => $('editor').close();
 $('editor').querySelector('form').onsubmit = () => {
   const changed = id => $(id).value !== $(id).dataset.was;
   for (const p of chosen()) {
-    if (changed('e-section') && $('e-section').value) { if ($('e-section').value === 'graphic') p.graphic = true; else delete p.graphic; }
+    if (changed('e-section') && $('e-section').value) { if ($('e-section').value === 'graphic' && !p.video) p.graphic = true; else delete p.graphic; }
     if (changed('e-cat') && $('e-cat').value) p.category = $('e-cat').value;
     if (sportValue('e-tag') && sportValue('e-tag') !== $('e-tag').dataset.was) p.tag = sportValue('e-tag');
     if (changed('e-shot')) p.shot = $('e-shot').value;
@@ -251,19 +271,32 @@ let waiting = null;
 async function askDate(files) {
   if (!files.length || waiting) return;
   const batch = waiting = { files };
-  const dates = batch.dates = await Promise.all(files.map(shotDate));
+  const dates = batch.dates = await Promise.all(files.map(f => isVideo(f) ? '' : shotDate(f))); // videos are always asked about
   const undated = files.filter((file, i) => !dates[i]);
   if (!undated.length) { waiting = null; return addFiles(files, dates); }
-  const count = n => `${n} ${n === 1 ? 'photo' : 'photos'}`, rest = files.length - undated.length;
+  const count = n => `${n} ${n === 1 ? 'file' : 'files'}`, rest = files.length - undated.length;
   $('d-title').textContent = `${count(undated.length)} with no date`;
   $('d-note').textContent = 'Pick the game date, or leave it blank.' + (rest ? ` The other ${count(rest)} already ${rest === 1 ? 'has its' : 'have their'} camera date.` : '');
   $('d-add').textContent = `Add ${count(files.length)}`;
   $('d-photos').replaceChildren(...undated.map(file => {
+    if (isVideo(file)) return el('video', { src: URL.createObjectURL(file) + '#t=0.5', muted: true, preload: 'metadata', playsInline: true });
     const img = el('img', { src: URL.createObjectURL(file), alt: file.name });
     img.onload = img.onerror = () => URL.revokeObjectURL(img.src);
     return img;
   }));
   $('shot').value = '';
+  // dates the camera saved on the rest of this batch: one tap if there is one, a list if there are more
+  const others = [...new Set(dates.filter(Boolean))].sort().reverse(), named = d => calendar.text({ value: d });
+  $('d-same').hidden = others.length !== 1;
+  if (others.length === 1) {
+    $('d-same').textContent = `Use date from other photos: ${named(others[0])}`;
+    $('d-same').onclick = () => { $('shot').value = others[0]; $('dater').querySelector('form').requestSubmit($('d-add')); };
+  }
+  $('d-from-box').hidden = others.length < 2;
+  $('d-from').replaceChildren(el('option', { value: '', textContent: 'Choose a date' }), ...others.map(d => el('option', { value: d, textContent: `${named(d)} (${count(dates.filter(x => x === d).length)})` })));
+  $('d-from').value = '';
+  $('d-from').onchange = () => { $('shot').value = $('d-from').value; syncFields(); };
+  $('shot').onchange = () => { $('d-from').value = others.includes($('shot').value) ? $('shot').value : ''; syncFields(); };
   syncFields();
   $('dater').showModal();
 }
@@ -306,30 +339,71 @@ function askDuplicates(added) {
   box.showModal();
 }
 
+const isVideo = file => /^video\//.test(file.type) || /\.(mp4|m4v|mov)$/i.test(file.name);
+
+// Phones write where a video was filmed into the file. Blank those parts, leaving every byte position as it was.
+function cleanVideo(bytes) {
+  const view = new DataView(bytes.buffer), name = i => String.fromCharCode(...bytes.subarray(i + 4, i + 8));
+  const walk = (from, to) => {
+    for (let i = from; i + 8 <= to;) {
+      let size = view.getUint32(i), head = 8;
+      if (size === 1) { size = Number(view.getBigUint64(i + 8)); head = 16; }
+      if (size === 0) size = to - i;
+      if (size < head || i + size > to) return;
+      const type = name(i);
+      if (type === 'udta' || type === 'meta' || type === 'uuid') { bytes.set([102, 114, 101, 101], i + 4); bytes.fill(0, i + head, i + size); }
+      else if (type === 'moov' || type === 'trak' || type === 'mdia') walk(i + head, i + size);
+      i += size;
+    }
+  };
+  walk(0, bytes.length);
+  return bytes;
+}
+
+// A still frame from the video, used as its cover
+async function coverFrame(src) {
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  const wait = event => new Promise((ok, fail) => { const t = setTimeout(fail, 20000); v.addEventListener(event, () => { clearTimeout(t); ok(); }, { once: true }); v.addEventListener('error', () => { clearTimeout(t); fail(); }, { once: true }); });
+  const ready = wait('loadeddata'); v.src = src; v.load(); await ready;
+  const moved = wait('seeked'); v.currentTime = Math.min(1, (v.duration || 2) / 2); await moved;
+  if (!v.videoWidth) throw new Error('no picture');
+  const c = el('canvas', { width: v.videoWidth, height: v.videoHeight });
+  c.getContext('2d').drawImage(v, 0, 0);
+  const img = new Image(); img.src = c.toDataURL('image/jpeg', .92); await img.decode();
+  return img;
+}
+
 async function addFiles(files, days) {
-  const bad = [];
+  const bad = [], big = [];
   let count = 0;
   for (const file of files) {
     $('progress').textContent = `Adding ${++count} of ${files.length}`;
     const src = URL.createObjectURL(file);
     try {
-      const img = new Image(); img.src = src; await img.decode();
-      const view = await resize(img, 3200, .93), thumb = await resize(img, 1600, .9);
-      const original = await originalFile(file) || { blob: (await resize(img, Infinity, .97)).blob, ext: 'jpg' };
+      const video = isVideo(file);
+      if (video && file.size > 50e6) { big.push(`${file.name} (${Math.round(file.size / 1e6)} MB)`); URL.revokeObjectURL(src); continue; }
+      let img;
+      if (video) img = await coverFrame(src); else { img = new Image(); img.src = src; await img.decode(); }
+      const view = await resize(img, 2560, .88), thumb = await resize(img, 1080, .8);
+      const ext = /\.mov$/i.test(file.name) ? 'mov' : 'mp4';
+      const original = video ? { blob: new Blob([cleanVideo(new Uint8Array(await file.arrayBuffer()))], { type: ext === 'mov' ? 'video/quicktime' : 'video/mp4' }), ext }
+        : await originalFile(file) || { blob: (await resize(img, Infinity, .97)).blob, ext: 'jpg' };
       if (original.blob.size > 70e6) throw new Error('too large');
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       const shot = days[count - 1], sha = await fingerprint(original.blob);
       pending.set(id, { view: view.blob, original: original.blob, thumb: thumb.blob, url: URL.createObjectURL(thumb.blob) });
-      draft.photos.push({ id, file: `photos/${id}.jpg`, thumb: `photos/${id}-small.jpg`, full: `photos/${id}-original.${original.ext}`, w: view.w, h: view.h, category: $('cat').value, tag: sportValue('tag'), title: '', starred: false, shot, sha, date: new Date(file.lastModified).toISOString() });
+      draft.photos.push({ id, file: `photos/${id}.jpg`, thumb: `photos/${id}-small.jpg`, full: `photos/${id}-original.${original.ext}`, w: view.w, h: view.h, category: $('cat').value, tag: sportValue('tag'), title: '', starred: false, ...(video && { video: true }), small: true, shot, sha, date: new Date(file.lastModified).toISOString() });
     } catch { bad.push(file.name); }
     URL.revokeObjectURL(src);
   }
   $('progress').textContent = '';
   // jump to the new photos, ready to star and publish
-  if (files.length > bad.length) { Object.assign(filter, { sport: '', date: '', art: false, star: false }); picked.clear(); render(); show('library'); }
+  if (files.length > bad.length + big.length) { Object.assign(filter, { sport: '', date: '', art: false, video: false, star: false }); picked.clear(); render(); show('library'); }
   else render();
-  askDuplicates(draft.photos.slice(draft.photos.length - (files.length - bad.length)));
-  if (bad.length) toast(`Could not read ${bad.join(', ')}. Export as a JPEG or PNG under 70 MB and add again.`);
+  askDuplicates(draft.photos.slice(draft.photos.length - (files.length - bad.length - big.length)));
+  if (big.length) toast(`Too big: ${big.join(', ')}. Videos must be under 50 MB. Export at 1080p, about 10,000 kb/s, and add again.`);
+  else if (bad.length) toast(`Could not add ${bad.join(', ')}. Photos: JPEG or PNG under 70 MB. Videos: MP4 (H.264) under 50 MB.`);
 }
 
 const base64 = blob => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = fail; r.readAsDataURL(blob); });
@@ -357,12 +431,21 @@ async function publish() {
       x.shas ||= [await upload(x.view), await upload(x.thumb), await upload(x.original)];
       files.push(entry(p.file, x.shas[0]), entry(p.thumb, x.shas[1]), entry(p.full, x.shas[2]));
     }
+    const shrunk = c.edited.filter(p => rethumbs.has(p.id)), old = [];
+    for (const p of shrunk) {
+      $('status').textContent = `Uploading smaller pictures ${shrunk.indexOf(p) + 1} of ${shrunk.length}`;
+      const x = rethumbs.get(p.id);
+      x.sha ||= await upload(x.blob);
+      files.push(entry(p.thumb, x.sha));
+      old.push(saved.photos.find(s => s.id === p.id).thumb);
+    }
     $('status').textContent = 'Saving';
     for (let attempt = 1; ; attempt++) {
       const { head, json } = await latest();
       const next = merge(json, c);
       const here = new Set(json.photos.map(p => p.id));
       const deletions = c.removed.filter(p => here.has(p.id)).flatMap(p => [p.file, p.thumb, p.full].filter(Boolean).map(path => entry(path, null)));
+      for (const p of json.photos) if (old.includes(p.thumb)) deletions.push(entry(p.thumb, null));
       const baseTree = (await gh(`/git/commits/${head}`)).tree.sha;
       const tree = await gh('/git/trees', { method: 'POST', body: { base_tree: baseTree, tree: [...files, ...deletions, { path: 'data/photos.json', mode: '100644', type: 'blob', content: JSON.stringify(next, null, 2) + '\n' }] } });
       const commit = await gh('/git/commits', { method: 'POST', body: { message: 'Update photos from Studio', tree: tree.sha, parents: [head] } });
@@ -372,7 +455,7 @@ async function publish() {
       break;
     }
     // New thumbnails are readable from the repository right away
-    pending.clear();
+    pending.clear(); rethumbs.clear();
     toast('Published. Your site updates in a minute or two.');
   } catch (e) {
     toast((e.message || 'Publishing failed.') + ' Your changes are still here.');
@@ -385,12 +468,13 @@ $('publish').onclick = publish;
 for (const b of $('tabs').children) b.onclick = () => show(b.dataset.view);
 $('f-date').onchange = () => setFilter({ date: $('f-date').value });
 $('f-art').onclick = () => setFilter({ art: !filter.art });
+$('f-video').onclick = () => setFilter({ video: !filter.video });
 $('f-star').onclick = () => setFilter({ star: !filter.star });
 $('files').onchange = e => { askDate([...e.target.files]); e.target.value = ''; };
 const drop = $('drop');
 ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => askDate([...e.dataTransfer.files].filter(f => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name))));
+drop.addEventListener('drop', e => askDate([...e.dataTransfer.files].filter(f => f.type.startsWith('image/') || isVideo(f) || /\.hei[cf]$/i.test(f.name))));
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => e.preventDefault());
 

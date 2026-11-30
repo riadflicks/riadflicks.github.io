@@ -45,7 +45,7 @@
     gl.uniform2f(res, w, h); gl.uniform1f(time, 4 + ms * .00016);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  function loop(ms) { if (ms - last > 15) { last = ms; draw(ms); } requestAnimationFrame(loop); }
+  function loop(ms) { if (ms - last > 32) { last = ms; draw(ms); } requestAnimationFrame(loop); }
   draw(0);
   if (still) addEventListener('resize', () => draw(0)); else requestAnimationFrame(loop);
 })();

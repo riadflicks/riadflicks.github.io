@@ -40,7 +40,7 @@
 .track{display:flex;width:max-content;animation:slide 36s linear infinite}
 .track span{font:italic 900 clamp(48px,8vw,112px)/1.3 RF Display,sans-serif;letter-spacing:-.04em;padding-inline:.28em;color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.4)}
 .track span:nth-child(odd){background:var(--flow);-webkit-background-clip:text;background-clip:text;-webkit-text-stroke:0}
-@keyframes slide{to{transform:translateX(-50%)}}
+@keyframes slide{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
 main{padding-block:clamp(48px,8vw,100px) clamp(80px,10vw,140px)}
 main h2{font-size:clamp(44px,7vw,96px);margin-bottom:24px;padding-right:.1em}
 .toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px}
@@ -106,7 +106,9 @@ dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;animation:p
 .slide{transition:opacity 1.8s cubic-bezier(.45,0,.2,1),filter 1.8s cubic-bezier(.45,0,.2,1);filter:blur(14px)}
 .slide.on{filter:blur(0)}
 .slide.on .front{animation:push 9s cubic-bezier(.2,.6,.3,1) both}
-.track{animation-duration:70s}
+.track{animation-duration:38s;will-change:transform;backface-visibility:hidden}
+.track span{font-synthesis:none}
+.band{transform:translateZ(0)}
 .reveal{translate:0 36px;filter:blur(8px);transition:opacity 1.6s var(--ease),translate 1.6s var(--ease),filter 1.6s var(--ease)}
 .reveal.in{filter:blur(0)}
 .tile{translate:0 36px;transition:opacity 1.4s var(--ease),translate 1.6s var(--ease),transform .9s var(--ease),box-shadow .9s var(--ease)}
@@ -198,3 +200,14 @@ dialog[open] .lb-img{opacity:0}
 .day-menu.open .day-list{opacity:1;visibility:visible;translate:0 0;scale:1}
 .day-list button{text-align:left;white-space:nowrap}
 .toolbar,#art-day{position:relative;z-index:6}
+
+/* videos */
+#videos{padding-top:24px}
+#videos{scroll-margin-top:84px}
+#clip-day{width:max-content;margin-bottom:16px;position:relative;z-index:6}
+.play{position:absolute;left:50%;top:50%;translate:-50% -50%;width:58px;height:58px;border-radius:50%;background:rgba(12,3,5,.6);border:1px solid rgba(255,255,255,.5)}
+.play::after{content:"";position:absolute;left:23px;top:18px;border:solid transparent;border-width:10px 0 10px 16px;border-left-color:#fff}
+.lb-video[hidden],.lb-img[hidden]{display:none}
+dialog[open] .lb-video{opacity:1}
+.lb-video{background:#000}
+@media (max-width:520px){.nav a{padding-inline:9px;font-size:13px}}
