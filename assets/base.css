@@ -1,0 +1,26 @@
+@font-face{font-family:RF Display;src:url(../fonts/display.otf);font-display:swap}
+@font-face{font-family:RF Text;src:url(../fonts/text.otf);font-weight:400;font-display:swap}
+@font-face{font-family:RF Text;src:url(../fonts/text-bold.otf);font-weight:600;font-display:swap}
+:root{
+ --night:#0a0506;--deep:#1a0a0e;--red:#ba0c2f;--rose:#ba0c2f;--amber:#ffffff;--mist:#fff7f8;--soft:#cbbcbf;
+ --flow:linear-gradient(100deg,#fff,#fff 30%,#f4a3b1 52%,#ba0c2f 70%,#fff);
+ --glass:rgba(255,255,255,.07);--edge:rgba(255,255,255,.14);
+ --ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;background:var(--night);color-scheme:dark}
+body{font:400 16px/1.55 RF Text,system-ui,sans-serif;color:var(--mist);min-height:100vh}
+img{display:block;max-width:100%}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+h1,h2,.display{font-family:RF Display,Arial Black,sans-serif;font-weight:900;font-style:italic;letter-spacing:-.04em;line-height:1.1}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.wrap{width:min(1360px,100% - clamp(32px,7vw,112px));margin-inline:auto}
+.flow-text{background:var(--flow);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 9s ease-in-out infinite alternate}
+@keyframes flow{to{background-position:100% 0}}
+/* satin background (silk.js), with a still gradient if it cannot run */
+.silk{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(80% 60% at 85% 55%,#ba0c2f,transparent 65%),radial-gradient(90% 70% at 10% 10%,#6d0419,transparent 70%),var(--night)}
+.silk canvas{width:100%;height:100%;display:block}
+.silk::after{content:"";position:absolute;inset:0;background:rgba(6,2,3,.28)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

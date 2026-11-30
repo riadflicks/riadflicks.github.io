@@ -1,0 +1,252 @@
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+let data, shots = [], art = [], cat = 'all', tag = 'all', onlyStar = false, photoDay = '', artDay = '', hero = 0, highlights = [], list = [], at = 0;
+
+const catName = id => data.categories.find(c => c.id === id)?.name || '';
+// "2026-10-16" shows as "Oct 16"; the year only appears once it is no longer the current one
+function day(p) {
+  if (!p.shot) return '';
+  const d = new Date(p.shot + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+}
+const label = p => [p.title, p.tag].filter(Boolean).join(', ') || catName(p.category) + (p.graphic ? ' graphic' : ' photo');
+
+function fitMark() {
+  const m = $('mark'); m.style.fontSize = '100px';
+  m.style.fontSize = 100 * m.parentElement.clientWidth / m.offsetWidth * .99 + 'px';
+}
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let paused = calm;
+
+// Slideshow timing comes from the progress bar animation, so pausing one pauses both
+function showHero(i) {
+  hero = (i + highlights.length) % highlights.length;
+  [...$('stage').querySelectorAll('.slide')].forEach((s, n) => {
+    const on = n === hero;
+    if (on) s.querySelectorAll('img[data-src]').forEach(m => { m.src = m.dataset.src; delete m.dataset.src; });
+    s.classList.toggle('on', on); s.tabIndex = on ? 0 : -1; s.setAttribute('aria-hidden', !on);
+  });
+  [...$('dots').children].forEach((d, n) => d.setAttribute('aria-current', n === hero));
+  const p = highlights[hero], text = [p.title, p.tag, day(p)].filter(Boolean).join(', ');
+  const cap = $('stage').querySelector('.caption');
+  cap.textContent = text; cap.hidden = !text;
+}
+
+function buildHero() {
+  // The 5 most recent highlights: newest game date first, then newest upload
+  const newest = (a, b) => (b.shot || b.date).localeCompare(a.shot || a.date) || b.date.localeCompare(a.date);
+  const starred = data.photos.filter(p => p.starred).sort(newest).slice(0, 5);
+  highlights = starred.length ? starred : [...shots].sort(newest).slice(0, 1);
+  if (!highlights.length) {
+    $('stage').replaceChildren(el('div', { className: 'empty-stage' }, el('h2', { textContent: 'First photos coming soon' }), el('p', { textContent: 'Follow @riadflicks on Instagram in the meantime.' })));
+    return;
+  }
+  const slides = highlights.map((p, i) => {
+    const back = el('img', { className: 'back', alt: '' }), front = el('img', { className: 'front', alt: label(p) });
+    back.dataset.src = p.thumb; front.dataset.src = p.file;
+    const b = el('button', { className: 'slide', ariaLabel: 'Open ' + label(p) }, back, front);
+    b.onclick = () => openBox(highlights, i);
+    return b;
+  });
+  $('stage').replaceChildren(...slides, el('span', { className: 'caption' }));
+  $('dots').replaceChildren(...highlights.map((p, i) => {
+    const d = el('button', { ariaLabel: 'Show highlight ' + (i + 1) }, el('span'));
+    d.onclick = () => showHero(i); return d;
+  }));
+  $('bar').hidden = highlights.length < 2;
+  setPaused(paused);
+  showHero(0);
+}
+
+function setPaused(value) {
+  paused = value;
+  $('highlights').classList.toggle('paused', paused);
+  $('pause').textContent = paused ? '\u25B6' : '\u275A\u275A';
+  $('pause').setAttribute('aria-label', paused ? 'Play slideshow' : 'Pause slideshow');
+}
+
+// Fade things in as they scroll into view, one after another
+const seen = new IntersectionObserver(entries => entries.filter(e => e.isIntersecting).forEach((e, i) => {
+  const t = e.target;
+  t.style.transitionDelay = i * 70 + 'ms';
+  t.classList.add('in'); seen.unobserve(t);
+  setTimeout(() => t.style.transitionDelay = '', 1200 + i * 70);
+}), { threshold: .08 });
+document.querySelectorAll('.reveal').forEach(n => seen.observe(n));
+setTimeout(() => {
+  if (!document.querySelector('.tile.in, .reveal.in')) document.querySelectorAll('.tile, .reveal').forEach(n => n.classList.add('in'));
+}, 2500);
+
+function buildBand() {
+  // only real tags from the photos, mixed with the brand name
+  let words = [...new Set([...(data.sports || []), ...data.photos.map(p => p.tag).filter(Boolean)]), '@riadflicks', 'Riad Muallem'];
+  while (words.length < 8) words = words.concat(words);
+  $('track').replaceChildren(...words.concat(words).map(textContent => el('span', { textContent })));
+}
+
+// Photos glide to their new places when a filter changes (where the browser supports it)
+function change(update, box) {
+  const apply = () => { update(); render(true); box?.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); };
+  if (document.startViewTransition && !calm) document.startViewTransition(apply); else apply();
+}
+
+function filterRow(box, items, current, pick) {
+  box.replaceChildren(...items.map(([id, name]) => {
+    const b = el('button', { textContent: name });
+    b.setAttribute('aria-pressed', id === current);
+    b.onclick = () => change(() => pick(id), box);
+    return b;
+  }));
+  box.hidden = items.length < 3; // "All" plus one choice isn't a choice
+}
+
+function render(instant) {
+  const used = data.categories.filter(c => shots.some(p => p.category === c.id));
+  filterRow($('cats'), [['all', 'All'], ...used.map(c => [c.id, c.name])], cat, v => { cat = v; tag = 'all'; });
+  const inCat = shots.filter(p => cat === 'all' || p.category === cat);
+  const sports = cat === 'all' || cat === 'sports' ? data.sports || [] : [];
+  const tags = [...new Set([...sports, ...inCat.map(p => p.tag).filter(Boolean)])];
+  filterRow($('tags'), [['all', 'All'], ...tags.map(t => [t, t])], tag, v => tag = v);
+  list = inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred) && (!photoDay || p.shot === photoDay));
+  $('grid').replaceChildren(...tiles(list, instant, photoDay, pickPhotoDay));
+  dayMenu($('day'), inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred)).map(p => p.shot), photoDay, pickPhotoDay);
+  $('graphic-grid').replaceChildren(...tiles(art.filter(p => !artDay || p.shot === artDay), instant, artDay, pickArtDay));
+  dayMenu($('art-day'), art.map(p => p.shot), artDay, pickArtDay);
+  $('note').hidden = list.length > 0;
+  $('note').textContent = !shots.length ? 'No photos posted yet. Check back soon.' : tag !== 'all' && !inCat.some(p => p.tag === tag) ? `${tag} photos are coming soon.` : 'No photos match these filters. Choose a different one.';
+}
+
+// Each tile holds two buttons: the photo itself, and its date (which filters to that day)
+function tiles(items, instant, picked, pickDay) {
+  return items.map((p, i) => {
+    const open = el('button', { className: 'open', ariaLabel: 'Open ' + label(p) },
+      el('span', { className: 'pic' }, el('img', { src: p.thumb, alt: label(p), width: p.w, height: p.h, loading: 'lazy' })));
+    open.onclick = () => openBox(items, i);
+    const b = el('div', { className: 'tile' }, open);
+    if (p.starred) open.firstChild.append(el('span', { className: 'badge', textContent: '★', title: 'Highlight' }));
+    if (p.shot) {
+      open.ariaLabel += ', ' + day(p);
+      const d = el('button', { className: 'when', textContent: day(p), title: picked === p.shot ? 'Show every date' : 'Show only ' + day(p) });
+      d.setAttribute('aria-pressed', picked === p.shot);
+      d.onclick = () => pickDay(picked === p.shot ? '' : p.shot);
+      b.append(d);
+    }
+    b.style.viewTransitionName = 'p-' + p.id.replace(/[^\w-]/g, '');
+    if (instant) b.classList.add('in'); else seen.observe(b);
+    b.style.setProperty('--r', (p.w / p.h || 1.5).toFixed(4));
+    return b;
+  });
+}
+
+// Filter one section (photos or graphics) to a single day, keeping its heading in view
+function pickDay(section, set, value) {
+  const apply = () => {
+    set(value); render(true);
+    const top = $(section);
+    if (top.getBoundingClientRect().top < 0) top.scrollIntoView({ behavior: 'instant' });
+    const target = top.querySelector('.day-button');
+    target?.focus({ preventScroll: true });
+  };
+  if (document.startViewTransition && !calm) document.startViewTransition(apply); else apply();
+}
+const pickPhotoDay = v => pickDay('work', x => photoDay = x, v);
+const pickArtDay = v => pickDay('graphics', x => artDay = x, v);
+
+// Game date menu, styled like the other filters. Newest date first.
+function dayMenu(box, dates, value, pick) {
+  const days = [...new Set([...dates, value].filter(Boolean))].sort().reverse();
+  box.hidden = !value && days.length < 2;
+  const name = d => d ? day({ shot: d }) : 'All dates';
+  const button = el('button', { className: 'day-button', type: 'button', textContent: name(value) });
+  button.setAttribute('aria-expanded', false);
+  button.setAttribute('aria-label', 'Game date: ' + name(value));
+  const menu = el('div', { className: 'day-list' }, ...['', ...days].map(d => {
+    const b = el('button', { type: 'button', textContent: name(d) });
+    b.setAttribute('aria-pressed', d === value);
+    b.onclick = () => { toggle(false); pick(d); };
+    return b;
+  }));
+  const toggle = open => { box.classList.toggle('open', open); button.setAttribute('aria-expanded', open); };
+  button.onclick = () => toggle(!box.classList.contains('open'));
+  box.onkeydown = e => { if (e.key === 'Escape') { toggle(false); button.focus(); } };
+  box.onfocusout = e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) toggle(false); };
+  box.classList.remove('open');
+  box.replaceChildren(button, menu);
+}
+addEventListener('pointerdown', e => document.querySelectorAll('.day-menu.open').forEach(m => {
+  if (!m.contains(e.target)) { m.classList.remove('open'); m.firstChild.setAttribute('aria-expanded', false); }
+}));
+
+let boxList = [];
+function paint() {
+  const p = boxList[at];
+  const img = $('lb-img'); img.classList.remove('swap');
+  img.onload = () => {
+    void img.offsetWidth; img.classList.add('swap');
+    img.onload = null;
+    if (!p.full) return;
+    const sharp = new Image(); // swap in the full-resolution original once it has arrived
+    sharp.onload = () => { if (boxList[at] === p && $('lb').open) img.src = p.full; };
+    sharp.src = p.full;
+  };
+  img.src = p.file; $('lb-img').alt = label(p);
+  $('lb-cap').textContent = `${p.starred ? '★ ' : ''}${[label(p), day(p)].filter(Boolean).join(', ')} (${at + 1} of ${boxList.length})`;
+}
+const step = d => { at = (at + d + boxList.length) % boxList.length; paint(); };
+function openBox(items, i) { boxList = items; at = i; paint(); $('lb').showModal(); document.body.style.overflow = 'hidden'; $('highlights').classList.add('paused'); }
+
+$('lb').onclose = () => { document.body.style.overflow = ''; $('highlights').classList.toggle('paused', paused); };
+// fade out before closing, for both the button and the Escape key
+function closeBox() {
+  if (calm) return $('lb').close();
+  $('lb').classList.add('closing');
+  setTimeout(() => { $('lb').close(); $('lb').classList.remove('closing'); }, 450);
+}
+$('lb-close').onclick = closeBox;
+$('lb').oncancel = e => { e.preventDefault(); closeBox(); };
+$('lb-prev').onclick = () => step(-1);
+$('lb-next').onclick = () => step(1);
+$('lb').onkeydown = e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); };
+let x0 = null;
+$('lb').ontouchstart = e => x0 = e.touches.length === 1 ? e.touches[0].clientX : null;
+$('lb').ontouchend = e => { const d = x0 === null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50) step(d > 0 ? -1 : 1); };
+$('prev').onclick = () => showHero(hero - 1);
+$('next').onclick = () => showHero(hero + 1);
+$('only-star').onclick = () => change(() => { onlyStar = !onlyStar; $('only-star').setAttribute('aria-pressed', onlyStar); });
+// Visitors pick how big the photos are; their choice is remembered on their device
+function setSize(size) {
+  document.documentElement.dataset.size = size;
+  $('sizes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.set === size));
+  try { localStorage.setItem('riadflicks-size', size); } catch {}
+}
+$('sizes').querySelectorAll('button').forEach(b => b.onclick = () => change(() => setSize(b.dataset.set), $('sizes')));
+let startSize = 'm';
+try { startSize = localStorage.getItem('riadflicks-size') || 'm'; } catch {}
+setSize(['s', 'm', 'l'].includes(startSize) ? startSize : 'm');
+$('pause').onclick = () => setPaused(!paused);
+$('dots').addEventListener('animationend', () => showHero(hero + 1));
+if (!calm && matchMedia('(pointer: fine)').matches) {
+  $('frame').onpointermove = e => { const r = $('frame').getBoundingClientRect(); $('frame').style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 3 + 'deg'); $('frame').style.setProperty('--rx', (.5 - (e.clientY - r.top) / r.height) * 3 + 'deg'); };
+  $('frame').onpointerleave = () => { $('frame').style.removeProperty('--rx'); $('frame').style.removeProperty('--ry'); };
+}
+$('year').textContent = new Date().getFullYear();
+addEventListener('resize', fitMark);
+document.fonts.ready.then(fitMark);
+
+fetch('data/photos.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+  data = d;
+  // a new random order on every visit, so different games are mixed together
+  for (let i = data.photos.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [data.photos[i], data.photos[j]] = [data.photos[j], data.photos[i]];
+  }
+  shots = data.photos.filter(p => !p.graphic); art = data.photos.filter(p => p.graphic);
+  const used = data.categories.filter(c => shots.some(p => p.category === c.id));
+  if (used.length > 1) $('kind').textContent = used.map(c => c.name).join(', ') + ' photography';
+  if (d.settings?.contact) $('contact-line').textContent = d.settings.contact;
+  if (d.settings?.email) { $('mail').href = 'mailto:' + d.settings.email; $('mail').hidden = false; }
+  $('star-filter').hidden = !shots.some(p => p.starred);
+  $('graphics').hidden = $('graphics-link').hidden = !art.length;
+  buildHero(); buildBand(); render();
+}).catch(() => { $('note').hidden = false; $('note').textContent = 'The photos could not load. Refresh the page to try again.'; });
