@@ -20,7 +20,7 @@
     <button class="primary">Connect</button>
   </form>
   <div id="app" hidden>
-    <nav class="tabs" id="tabs" aria-label="Studio sections"><button type="button" data-view="upload" aria-pressed="true">Upload</button><button type="button" data-view="library" aria-pressed="false">Your photos <span id="count"></span></button></nav>
+    <nav class="tabs" id="tabs" aria-label="Studio sections"><button type="button" data-view="upload" aria-pressed="true">Upload</button><button type="button" data-view="photo" aria-pressed="false">Your photos <span id="count"></span></button><button type="button" data-view="video" aria-pressed="false">Your videos <span id="vcount"></span></button></nav>
     <div id="view-upload" class="view">
     <section class="panel">
       <div class="row">
@@ -39,12 +39,12 @@
     </details>
     </div>
     <section id="view-library" class="view" hidden>
-      <div class="head"><h2>Your photos</h2><button type="button" id="selectall">Select all</button></div>
-      <p>Tap photos to select them, or click one and Shift-click another to select everything in between. Tap the star to highlight, or the layers icon for a Photoshop graphic. Publish when you are done.</p>
+      <div class="head"><h2 id="lib-title">Your photos</h2><button type="button" id="selectall">Select all</button></div>
+      <p id="lib-help">Tap photos to select them, or click one and Shift-click another to select everything in between. Tap the star to highlight, or the layers icon for a Photoshop graphic. Publish when you are done.</p>
       <div class="filterbar" id="filterbar">
         <div class="chips" id="f-sport" role="group" aria-label="Sport"></div>
         <label class="f-date"><span class="sr">Game date</span><select id="f-date"></select></label>
-        <div class="chips" role="group" aria-label="Show only"><button type="button" id="f-art" aria-pressed="false">Graphics</button><button type="button" id="f-video" aria-pressed="false">Videos</button><button type="button" id="f-star" aria-pressed="false">&#9733; Highlights</button></div>
+        <div class="chips" role="group" aria-label="Show only"><button type="button" id="f-art" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.500l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg> Graphics</button><button type="button" id="f-star" aria-pressed="false">&#9733; Highlights</button></div>
       </div>
       <button type="button" id="speed" hidden>Speed up my site</button>
       <p id="empty">Nothing here yet.</p>
@@ -61,7 +61,6 @@
     <label>Game date <input id="e-shot" type="date"></label>
     <label>Type <select id="e-cat"></select></label>
     <label>Caption <input id="e-caption"></label>
-    <button type="button" id="e-mute" hidden>Mute sound</button>
     <div class="head"><button type="button" id="e-cancel">Cancel</button><button class="primary">Apply</button></div>
   </form>
 </dialog>
