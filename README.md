@@ -24,7 +24,8 @@ When the key expires, make a new one, click Disconnect in Studio, and connect ag
 ## After every shoot
 
 1. Open Studio (bookmark it). It works on your computer and your phone. **Upload** is for adding photos; **Your photos** is for starring, editing and deleting, with filters for sport, game date, graphics and highlights.
-2. Choose the sport, then add all the photos at once. Studio uses the day your camera recorded, and only asks for a date for photos that have none. If you add a photo that is already there, Studio asks whether to replace the old copy or add it again (added copies are labelled Duplicate). Export Photoshop work as JPEG or PNG first.
+2. Choose the sport, then add all the photos at once. Studio uses the day your camera recorded, and only asks for a date for photos that have none, where you can reuse a date from the rest of the batch. If you add a photo that is already there, Studio asks whether to replace the old copy or add it again (added copies are labelled Duplicate). Export Photoshop work as JPEG or PNG first.
+Videos: add MP4 (H.264) files under 50 MB (in DaVinci Resolve export 1080p at about 10,000 kb/s); they get their own Videos section. GitHub allows about 1 GB for the whole site, so keep clips short.
 3. Tap a star on your favorites. The slideshow at the top shows your 5 most recent starred photos, by game date. For a Photoshop edit, tap the layers icon next to the star.
 4. To change several at once, tap the photos (or "Select all", which only picks what the filters are showing), then Star, Edit or Delete.
 5. Click **Publish**. The site updates in a minute or two.

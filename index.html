@@ -16,6 +16,7 @@
 <nav class="nav" aria-label="Main">
   <a href="#work">Photos</a>
   <a href="#graphics" id="graphics-link" hidden>Graphics</a>
+  <a href="#videos" id="videos-link" hidden>Videos</a>
   <a href="#contact">Contact</a>
   <a class="ig" href="https://instagram.com/riadflicks" target="_blank" rel="noopener">Instagram</a>
 </nav>
@@ -65,6 +66,12 @@
   <div class="filters day-menu" id="art-day" role="group" aria-label="Game date" hidden></div>
   <div class="grid" id="graphic-grid"></div>
 </section>
+<section class="wrap graphics" id="videos" hidden>
+  <h2 class="reveal">Videos</h2>
+  <p class="sub reveal">Clips and edits from game day.</p>
+  <div class="filters day-menu" id="clip-day" role="group" aria-label="Game date" hidden></div>
+  <div class="grid" id="video-grid"></div>
+</section>
 <footer class="wrap" id="contact">
   <div class="card-cta reveal">
     <p id="contact-line">Have a question or inquiry? Send me a message on Instagram.</p>
@@ -76,6 +83,7 @@
 <dialog id="lb" aria-label="Photo viewer">
   <div class="lb-top"><p id="lb-cap"></p><button class="round" id="lb-close" aria-label="Close">&#215;</button></div>
   <img class="lb-img" id="lb-img" alt="">
+  <video class="lb-img lb-video" id="lb-video" controls playsinline preload="metadata" hidden></video>
   <div class="lb-nav"><button class="round" id="lb-prev" aria-label="Previous photo">&#8592;</button><button class="round" id="lb-next" aria-label="Next photo">&#8594;</button></div>
 </dialog>
 <script src="assets/silk.js"></script>

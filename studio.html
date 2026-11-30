@@ -27,7 +27,7 @@
         <label>Sport <select id="tag"></select><input id="tag-new" placeholder="Type the sport or event" aria-label="New sport or event" hidden></label>
         <label>Type <select id="cat"></select></label>
               </div>
-      <label class="drop" id="drop">Add photos (pick as many as you like)<input id="files" type="file" accept="image/*" multiple></label>
+      <label class="drop" id="drop">Add photos or videos (pick as many as you like)<input id="files" type="file" accept="image/*,video/mp4,video/quicktime,.m4v" multiple></label>
       <p id="progress" role="status"></p>
     </section>
     <details class="panel">
@@ -44,8 +44,9 @@
       <div class="filterbar" id="filterbar">
         <div class="chips" id="f-sport" role="group" aria-label="Sport"></div>
         <label class="f-date"><span class="sr">Game date</span><select id="f-date"></select></label>
-        <div class="chips" role="group" aria-label="Show only"><button type="button" id="f-art" aria-pressed="false">Graphics</button><button type="button" id="f-star" aria-pressed="false">&#9733; Highlights</button></div>
+        <div class="chips" role="group" aria-label="Show only"><button type="button" id="f-art" aria-pressed="false">Graphics</button><button type="button" id="f-video" aria-pressed="false">Videos</button><button type="button" id="f-star" aria-pressed="false">&#9733; Highlights</button></div>
       </div>
+      <button type="button" id="speed" hidden>Speed up my site</button>
       <p id="empty">Nothing here yet.</p>
       <div class="cards" id="cards"></div>
     </section>
@@ -68,6 +69,8 @@
     <h2 id="d-title">Game date</h2>
     <p id="d-note"></p>
     <div id="d-photos" class="thumbs"></div>
+    <button type="button" id="d-same" hidden></button>
+    <div id="d-from-box" hidden><label>Dates from the other photos <select id="d-from"></select></label></div>
     <label>Game date <input id="shot" type="date"></label>
     <div class="head"><button type="button" id="d-cancel">Cancel</button><button class="primary" id="d-add" autofocus>Add photos</button></div>
   </form>
