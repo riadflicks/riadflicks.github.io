@@ -156,7 +156,7 @@ function showMore() {
 // Graphics do the same, nine at a time
 const ART_BATCH = 9;
 let artShown = ART_BATCH, artView = '';
-const artList = () => arrange(art.filter(p => !artDay || p.shot === artDay), 'graphic-grid');
+const artList = () => arrange(art.filter(p => !artDay || p.shot === artDay));
 function showMoreArt() {
   const from = artShown, items = artList(); artShown += ART_BATCH;
   $('graphic-grid').append(...tiles(items, false, artDay, pickArtDay, from, artShown));
@@ -171,7 +171,7 @@ function render(instant) {
   const sports = cat === 'all' || cat === 'sports' ? data.sports || [] : [];
   const tags = [...new Set([...sports, ...inCat.map(p => p.tag).filter(Boolean)])];
   filterRow($('tags'), [['all', 'All'], ...tags.map(t => [t, t])], tag, v => tag = v);
-  list = arrange(inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred) && (!photoDay || p.shot === photoDay)), 'grid');
+  list = arrange(inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred) && (!photoDay || p.shot === photoDay)));
   const now = [cat, tag, onlyStar, photoDay].join('|');
   if (now !== view) { view = now; shown = BATCH; }
   $('grid').replaceChildren(...tiles(list, instant, photoDay, pickPhotoDay, 0, shown));
@@ -181,37 +181,34 @@ function render(instant) {
   $('graphic-grid').replaceChildren(...tiles(artList(), instant, artDay, pickArtDay, 0, artShown));
   $('more-art').hidden = artList().length <= artShown;
   dayMenu($('art-day'), art.map(p => p.shot), artDay, pickArtDay);
-  $('video-grid').replaceChildren(...tiles(arrange(clips.filter(p => !clipDay || p.shot === clipDay), 'video-grid'), instant, clipDay, pickClipDay));
+  $('video-grid').replaceChildren(...tiles(arrange(clips.filter(p => !clipDay || p.shot === clipDay)), instant, clipDay, pickClipDay));
   dayMenu($('clip-day'), clips.map(p => p.shot), clipDay, pickClipDay);
   $('note').hidden = list.length > 0;
   $('note').textContent = !shots.length ? 'No photos posted yet. Check back soon.' : tag !== 'all' && !inCat.some(p => p.tag === tag) ? `${tag} photos are coming soon.` : 'No photos match these filters. Choose a different one.';
 }
 
-// Two pictures from the same game date never sit side by side or on top of each other in a grid, as long as
-// there are enough other dates showing to keep them apart. One order that works at every size is used when
-// there is one, so changing size doesn't reshuffle; with only a few dates showing, each size gets its own.
-// The result is remembered, so "Show more" and repeat visits to a filter keep the same order.
+// Pictures from the same game date are kept apart in the grids. There is one order for every size, so
+// changing size only moves pictures up or down and never reshuffles them. It is remembered, so "Show more"
+// and repeat visits to a filter keep it too.
 const arranged = new Map();
-function arrange(items, grid) {
-  const cols = +getComputedStyle($(grid)).getPropertyValue('--cols') || 3;
+// rows are 1, 2, 3 or 5 wide, so these gaps are the pictures beside and above. Beside matters most.
+const GAPS = [[1, 1000], [2, 100], [3, 100], [5, 50]];
+function arrange(items) {
   const key = items.map(p => p.id).join();
-  const remember = (name, make) => arranged.get(name) || arranged.set(name, make()).get(name);
-  // rows are 1, 2, 3 or 5 wide, so those are the gaps to the pictures beside and above
-  const any = remember(key, () => spaced(items, (out, i) => [out[i - 1], out[i - 2], out[i - 3], out[i - 5]]));
-  if (!any.clash) return any.order;
-  return remember(cols + '|' + key, () => spaced(items, (out, i) => [i % cols ? out[i - 1] : null, out[i - cols]])).order;
+  if (!arranged.has(key)) arranged.set(key, spaced(items));
+  return arranged.get(key);
 }
-// neighbours(out, i) lists the pictures that position i would touch, the closest first
-function spaced(items, neighbours) {
+// With only a few dates showing, not every gap can be kept, so this takes the order with the fewest repeats
+function spaced(items) {
   let best = [], low = Infinity;
-  for (let attempt = 0; attempt < 200 && low >= 100; attempt++) {
+  for (let attempt = 0; attempt < 200 && low >= 50; attempt++) {
     const groups = new Map(), out = [];
     for (const p of items) { const d = p.shot || p.id; groups.has(d) ? groups.get(d).push(p) : groups.set(d, [p]); }
     let total = 0;
     while (out.length < items.length) {
-      const i = out.length, near = neighbours(out, i);
-      // the closest neighbour matters most; a third picture of one sport in a row is only a tie-breaker
-      const cost = p => near.reduce((sum, q, n) => sum + (p.shot && q?.shot === p.shot ? (n ? 100 : 1000) : 0), 0)
+      const i = out.length;
+      // a third picture of one sport in a row is only a tie-breaker
+      const cost = p => GAPS.reduce((sum, [gap, weight]) => sum + (p.shot && out[i - gap]?.shot === p.shot ? weight : 0), 0)
         + (p.tag && out[i - 1]?.tag === p.tag && out[i - 2]?.tag === p.tag ? 1 : 0);
       const open = [...groups.values()].filter(g => g.length).map(g => [g, cost(g[0])]);
       const min = Math.min(...open.map(o => o[1])), fit = open.filter(o => o[1] === min);
@@ -222,7 +219,7 @@ function spaced(items, neighbours) {
     }
     if (total < low) { low = total; best = out; }
   }
-  return { order: best, clash: low >= 100 };
+  return best;
 }
 
 // Each tile holds two buttons: the photo itself, and its date (which filters to that day)
@@ -341,25 +338,7 @@ function setSize(size) {
   $('sizes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.set === size));
   try { localStorage.setItem('riadflicks-size', size); } catch {}
 }
-$('sizes').querySelectorAll('button').forEach(b => b.onclick = () => resizeGrids(b.dataset.set));
-// Changing size fades the pictures out, lays them out again while unseen, then fades them back in together.
-// (Sliding every picture to its new spot looked scattered.)
-let resizing = 0;
-async function resizeGrids(size) {
-  const run = ++resizing, grids = ['grid', 'graphic-grid', 'video-grid'].map($);
-  $('sizes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.set === size));
-  const lay = () => { setSize(size); if (data) render(true); };
-  if (calm) return lay();
-  await Promise.all(grids.map(g => g.animate({ opacity: [getComputedStyle(g).opacity, 0] }, { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {})));
-  if (run !== resizing) return; // another size was picked in the meantime
-  lay();
-  // have the pictures on screen ready before showing them, without ever waiting long
-  const near = [...document.querySelectorAll('.grid img')].filter(m => { const r = m.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight; });
-  near.forEach(m => m.loading = 'eager');
-  await Promise.race([Promise.all(near.map(m => m.decode().catch(() => {}))), new Promise(done => setTimeout(done, 700))]);
-  if (run !== resizing) return;
-  grids.forEach(g => { g.getAnimations().forEach(a => a.cancel()); g.animate({ opacity: [0, 1] }, { duration: 550, easing: 'ease-out' }); });
-}
+$('sizes').querySelectorAll('button').forEach(b => b.onclick = () => change(() => setSize(b.dataset.set), $('sizes')));
 let startSize = 'm';
 try { startSize = localStorage.getItem('riadflicks-size') || 'm'; } catch {}
 setSize(['s', 'm', 'l'].includes(startSize) ? startSize : 'm');
@@ -369,9 +348,6 @@ if (!calm && matchMedia('(pointer: fine)').matches) {
   $('frame').onpointermove = e => { const r = $('frame').getBoundingClientRect(); $('frame').style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 3 + 'deg'); $('frame').style.setProperty('--rx', (.5 - (e.clientY - r.top) / r.height) * 3 + 'deg'); };
   $('frame').onpointerleave = () => { $('frame').style.removeProperty('--rx'); $('frame').style.removeProperty('--ry'); };
 }
-// crossing between phone and computer widths changes how many sit in a row
-matchMedia('(max-width:700px)').addEventListener('change', () => { if (data) render(true); });
-
 // The buttons that jump down the page glide there: a slow start and a soft landing, longer for longer trips.
 // Scrolling, tapping or pressing a key takes over straight away.
 let glide = 0;
