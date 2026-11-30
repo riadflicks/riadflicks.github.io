@@ -32,6 +32,22 @@ async function gh(path, options = {}, tries = 0) {
   return r.json();
 }
 
+const repoShas = new Map(); // path -> fingerprint of files already on the site
+async function fingerprint(blob) {
+  const data = await blob.arrayBuffer(), head = new TextEncoder().encode(`blob ${data.byteLength}\0`);
+  const hash = await crypto.subtle.digest('SHA-1', await new Blob([head, data]).arrayBuffer());
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+}
+// every copy after the first one
+function duplicates() {
+  const seen = new Set(), extra = new Set();
+  for (const p of draft.photos) {
+    const mark = p.sha || repoShas.get(p.full);
+    if (mark) seen.has(mark) ? extra.add(p.id) : seen.add(mark);
+  }
+  return extra;
+}
+
 async function latest() {
   const head = (await gh(`/git/ref/heads/${branch}`)).object.sha;
   const json = await gh(`/contents/data/photos.json?ref=${head}`, { accept: 'application/vnd.github.raw+json' });
@@ -42,6 +58,7 @@ async function connect() {
   const info = await gh('');
   branch = info.default_branch;
   saved = (await latest()).json;
+  try { for (const f of (await gh(`/git/trees/${branch}?recursive=1`)).tree) repoShas.set(f.path, f.sha); } catch {} // only used to spot duplicates
   draft = structuredClone(saved);
   $('connect').hidden = true; $('app').hidden = false; $('out').hidden = false;
   render();
@@ -129,7 +146,7 @@ function drawFilters() {
 }
 
 // One thumbnail per photo: tap it to select, tap the star to highlight
-function card(p) {
+function card(p, extra) {
   const isNew = pending.has(p.id);
   const name = [p.title, p.tag, p.shot].filter(Boolean).join(', ') || 'Photo';
   const img = el('img', { alt: '', loading: 'lazy', src: isNew ? pending.get(p.id).url : thumbURL(p) });
@@ -147,7 +164,9 @@ function card(p) {
   art.setAttribute('aria-pressed', !!p.graphic);
   art.onclick = () => { if (p.graphic) delete p.graphic; else p.graphic = true; render(); };
   const info = [p.tag, p.shot && new Date(p.shot + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(', ');
-  return el('div', { className: 'card' + (isNew ? ' new' : '') }, pick, art, star, el('span', { className: 'info', textContent: (isNew ? 'New. ' : '') + info }));
+  const box = el('div', { className: 'card' + (isNew ? ' new' : '') }, pick, art, star, el('span', { className: 'info', textContent: (isNew ? 'New. ' : '') + info }));
+  if (extra) box.append(el('span', { className: 'dupe', textContent: 'Duplicate' }));
+  return box;
 }
 
 function render() {
@@ -157,7 +176,8 @@ function render() {
   for (const id of picked) if (!draft.photos.some(p => p.id === id)) picked.delete(id);
   drawFilters();
   const sorted = visible().sort((a, b) => pending.has(b.id) - pending.has(a.id) || (b.shot || '').localeCompare(a.shot || '') || b.date.localeCompare(a.date));
-  $('cards').replaceChildren(...sorted.map(card));
+  const extra = duplicates();
+  $('cards').replaceChildren(...sorted.map(p => card(p, extra.has(p.id))));
   $('empty').hidden = sorted.length > 0;
   $('empty').textContent = draft.photos.length ? 'No photos match these filters.' : 'Nothing here yet. Add photos in the Upload tab.';
   $('selectall').hidden = !sorted.length;
@@ -226,7 +246,67 @@ function resize(img, max, quality) {
   return new Promise((ok, fail) => c.toBlob(blob => blob ? ok({ blob, w: c.width, h: c.height }) : fail(), 'image/jpeg', quality));
 }
 
-async function addFiles(files) {
+// After picking files: the date step only appears when some have no camera date
+let waiting = null;
+async function askDate(files) {
+  if (!files.length || waiting) return;
+  const batch = waiting = { files };
+  const dates = batch.dates = await Promise.all(files.map(shotDate));
+  const undated = files.filter((file, i) => !dates[i]);
+  if (!undated.length) { waiting = null; return addFiles(files, dates); }
+  const count = n => `${n} ${n === 1 ? 'photo' : 'photos'}`, rest = files.length - undated.length;
+  $('d-title').textContent = `${count(undated.length)} with no date`;
+  $('d-note').textContent = 'Pick the game date, or leave it blank.' + (rest ? ` The other ${count(rest)} already ${rest === 1 ? 'has its' : 'have their'} camera date.` : '');
+  $('d-add').textContent = `Add ${count(files.length)}`;
+  $('d-photos').replaceChildren(...undated.map(file => {
+    const img = el('img', { src: URL.createObjectURL(file), alt: file.name });
+    img.onload = img.onerror = () => URL.revokeObjectURL(img.src);
+    return img;
+  }));
+  $('shot').value = '';
+  syncFields();
+  $('dater').showModal();
+}
+$('d-cancel').onclick = () => $('dater').close();
+$('dater').onclose = () => { waiting = null; };
+$('dater').querySelector('form').onsubmit = () => {
+  const { files, dates } = waiting, day = $('shot').value;
+  addFiles(files, dates.map(d => d || day));
+};
+
+// A photo that is already there: replace the old copy, keep both, or leave it as it was
+function askDuplicates(added) {
+  const extra = duplicates(), copies = added.filter(p => extra.has(p.id));
+  if (!copies.length) return;
+  const one = copies.length === 1;
+  $('u-title').textContent = one ? 'Duplicate photo' : `${copies.length} duplicate photos`;
+  $('u-note').textContent = `${one ? 'This photo is' : 'These photos are'} already there. Replace the old ${one ? 'copy' : 'copies'}, or add ${one ? 'it' : 'them'} a second time?`;
+  $('u-add').textContent = one ? 'Add' : 'Add all';
+  $('u-photos').replaceChildren(...copies.map(p => el('img', { src: pending.get(p.id).url, alt: p.tag || 'Photo' })));
+  const box = $('dupes');
+  box.returnValue = 'skip'; // pressing Escape counts as Cancel
+  box.onclose = () => {
+    const drop = id => { draft.photos = draft.photos.filter(p => p.id !== id); pending.delete(id); picked.delete(id); };
+    for (const copy of copies) {
+      if (!['add', 'replace'].includes(box.returnValue)) drop(copy.id); // Cancel or Escape
+      if (box.returnValue !== 'replace') continue;
+      const mark = copy.sha;
+      for (const old of draft.photos.filter(p => p.id !== copy.id && !added.includes(p) && (p.sha || repoShas.get(p.full)) === mark)) {
+        // the new copy keeps the star, graphic mark and caption
+        if (old.starred) copy.starred = true;
+        if (old.graphic) copy.graphic = true;
+        copy.title ||= old.title; copy.tag ||= old.tag; copy.shot ||= old.shot;
+        drop(old.id);
+      }
+      // the same file picked twice in one go counts once
+      if (draft.photos.includes(copy)) for (const twin of added.filter(p => p !== copy && p.sha === mark && draft.photos.includes(p))) drop(twin.id);
+    }
+    render();
+  };
+  box.showModal();
+}
+
+async function addFiles(files, days) {
   const bad = [];
   let count = 0;
   for (const file of files) {
@@ -238,9 +318,9 @@ async function addFiles(files) {
       const original = await originalFile(file) || { blob: (await resize(img, Infinity, .97)).blob, ext: 'jpg' };
       if (original.blob.size > 70e6) throw new Error('too large');
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-      const shot = $('shot').value || await shotDate(file);
+      const shot = days[count - 1], sha = await fingerprint(original.blob);
       pending.set(id, { view: view.blob, original: original.blob, thumb: thumb.blob, url: URL.createObjectURL(thumb.blob) });
-      draft.photos.push({ id, file: `photos/${id}.jpg`, thumb: `photos/${id}-small.jpg`, full: `photos/${id}-original.${original.ext}`, w: view.w, h: view.h, category: $('cat').value, tag: sportValue('tag'), title: '', starred: false, shot, date: new Date(file.lastModified).toISOString() });
+      draft.photos.push({ id, file: `photos/${id}.jpg`, thumb: `photos/${id}-small.jpg`, full: `photos/${id}-original.${original.ext}`, w: view.w, h: view.h, category: $('cat').value, tag: sportValue('tag'), title: '', starred: false, shot, sha, date: new Date(file.lastModified).toISOString() });
     } catch { bad.push(file.name); }
     URL.revokeObjectURL(src);
   }
@@ -248,6 +328,7 @@ async function addFiles(files) {
   // jump to the new photos, ready to star and publish
   if (files.length > bad.length) { Object.assign(filter, { sport: '', date: '', art: false, star: false }); picked.clear(); render(); show('library'); }
   else render();
+  askDuplicates(draft.photos.slice(draft.photos.length - (files.length - bad.length)));
   if (bad.length) toast(`Could not read ${bad.join(', ')}. Export as a JPEG or PNG under 70 MB and add again.`);
 }
 
@@ -305,11 +386,11 @@ for (const b of $('tabs').children) b.onclick = () => show(b.dataset.view);
 $('f-date').onchange = () => setFilter({ date: $('f-date').value });
 $('f-art').onclick = () => setFilter({ art: !filter.art });
 $('f-star').onclick = () => setFilter({ star: !filter.star });
-$('files').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('files').onchange = e => { askDate([...e.target.files]); e.target.value = ''; };
 const drop = $('drop');
 ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => addFiles([...e.dataTransfer.files].filter(f => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name))));
+drop.addEventListener('drop', e => askDate([...e.dataTransfer.files].filter(f => f.type.startsWith('image/') || /\.hei[cf]$/i.test(f.name))));
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => e.preventDefault());
 

@@ -72,7 +72,7 @@ dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;animation:p
 .lb-img.swap{animation:pop .45s var(--ease)}
 .lb-nav{display:flex;justify-content:center;gap:20px;padding:16px}
 @media (max-width:700px){.grid{--row:175px;gap:8px}.tile{border-radius:12px}.stage{height:auto;aspect-ratio:4/5;max-height:none}.frame{border-radius:22px}.stage{border-radius:20px}.stage-bar .round{display:none}.badge{width:28px;height:28px;top:8px;right:8px}.nav a{padding:8px 13px}}
-.who{font:italic 900 clamp(24px,2.8vw,40px)/1.2 RF Display,sans-serif;letter-spacing:-.03em;text-transform:none}
+.who{font:italic 900 clamp(24px,2.8vw,40px)/1.2 RF Display,sans-serif;letter-spacing:-.03em;text-transform:none;text-shadow:none;font-synthesis:none}
 .roles{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;list-style:none;margin:10px 0 8px}
 .roles li{padding:8px 18px;border-radius:99px;font-weight:600;font-size:14px;border:1px solid var(--edge);background:var(--glass)}
 .roles li.commit{border-color:transparent;background:linear-gradient(120deg,#ba0c2f,#8a0722)}
