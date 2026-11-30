@@ -188,22 +188,30 @@ function render(instant) {
 }
 
 // Two pictures from the same game date never sit side by side or on top of each other in a grid, as long as
-// there are enough other dates showing to keep them apart. The result is remembered, so "Show more" and
-// repeat visits to a filter keep the same order.
+// there are enough other dates showing to keep them apart. One order that works at every size is used when
+// there is one, so changing size doesn't reshuffle; with only a few dates showing, each size gets its own.
+// The result is remembered, so "Show more" and repeat visits to a filter keep the same order.
 const arranged = new Map();
 function arrange(items, grid) {
   const cols = +getComputedStyle($(grid)).getPropertyValue('--cols') || 3;
-  const key = cols + '|' + items.map(p => p.id).join();
-  if (arranged.has(key)) return arranged.get(key);
-  let best, low = Infinity;
-  for (let attempt = 0; attempt < 300 && low >= 100; attempt++) {
+  const key = items.map(p => p.id).join();
+  const remember = (name, make) => arranged.get(name) || arranged.set(name, make()).get(name);
+  // rows are 1, 2, 3 or 5 wide, so those are the gaps to the pictures beside and above
+  const any = remember(key, () => spaced(items, (out, i) => [out[i - 1], out[i - 2], out[i - 3], out[i - 5]]));
+  if (!any.clash) return any.order;
+  return remember(cols + '|' + key, () => spaced(items, (out, i) => [i % cols ? out[i - 1] : null, out[i - cols]])).order;
+}
+// neighbours(out, i) lists the pictures that position i would touch, the closest first
+function spaced(items, neighbours) {
+  let best = [], low = Infinity;
+  for (let attempt = 0; attempt < 200 && low >= 100; attempt++) {
     const groups = new Map(), out = [];
     for (const p of items) { const d = p.shot || p.id; groups.has(d) ? groups.get(d).push(p) : groups.set(d, [p]); }
     let total = 0;
     while (out.length < items.length) {
-      const i = out.length, left = i % cols ? out[i - 1] : null, up = out[i - cols];
-      // beside is worst, then above; a third picture of one sport in a row is only a tie-breaker
-      const cost = p => (p.shot && left?.shot === p.shot ? 1000 : 0) + (p.shot && up?.shot === p.shot ? 100 : 0)
+      const i = out.length, near = neighbours(out, i);
+      // the closest neighbour matters most; a third picture of one sport in a row is only a tie-breaker
+      const cost = p => near.reduce((sum, q, n) => sum + (p.shot && q?.shot === p.shot ? (n ? 100 : 1000) : 0), 0)
         + (p.tag && out[i - 1]?.tag === p.tag && out[i - 2]?.tag === p.tag ? 1 : 0);
       const open = [...groups.values()].filter(g => g.length).map(g => [g, cost(g[0])]);
       const min = Math.min(...open.map(o => o[1])), fit = open.filter(o => o[1] === min);
@@ -214,8 +222,7 @@ function arrange(items, grid) {
     }
     if (total < low) { low = total; best = out; }
   }
-  arranged.set(key, best || []);
-  return best || [];
+  return { order: best, clash: low >= 100 };
 }
 
 // Each tile holds two buttons: the photo itself, and its date (which filters to that day)
@@ -334,7 +341,25 @@ function setSize(size) {
   $('sizes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.set === size));
   try { localStorage.setItem('riadflicks-size', size); } catch {}
 }
-$('sizes').querySelectorAll('button').forEach(b => b.onclick = () => change(() => setSize(b.dataset.set), $('sizes')));
+$('sizes').querySelectorAll('button').forEach(b => b.onclick = () => resizeGrids(b.dataset.set));
+// Changing size fades the pictures out, lays them out again while unseen, then fades them back in together.
+// (Sliding every picture to its new spot looked scattered.)
+let resizing = 0;
+async function resizeGrids(size) {
+  const run = ++resizing, grids = ['grid', 'graphic-grid', 'video-grid'].map($);
+  $('sizes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.set === size));
+  const lay = () => { setSize(size); if (data) render(true); };
+  if (calm) return lay();
+  await Promise.all(grids.map(g => g.animate({ opacity: [getComputedStyle(g).opacity, 0] }, { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {})));
+  if (run !== resizing) return; // another size was picked in the meantime
+  lay();
+  // have the pictures on screen ready before showing them, without ever waiting long
+  const near = [...document.querySelectorAll('.grid img')].filter(m => { const r = m.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight; });
+  near.forEach(m => m.loading = 'eager');
+  await Promise.race([Promise.all(near.map(m => m.decode().catch(() => {}))), new Promise(done => setTimeout(done, 700))]);
+  if (run !== resizing) return;
+  grids.forEach(g => { g.getAnimations().forEach(a => a.cancel()); g.animate({ opacity: [0, 1] }, { duration: 550, easing: 'ease-out' }); });
+}
 let startSize = 'm';
 try { startSize = localStorage.getItem('riadflicks-size') || 'm'; } catch {}
 setSize(['s', 'm', 'l'].includes(startSize) ? startSize : 'm');
