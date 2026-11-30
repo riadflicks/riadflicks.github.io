@@ -156,7 +156,7 @@ function showMore() {
 // Graphics do the same, nine at a time
 const ART_BATCH = 9;
 let artShown = ART_BATCH, artView = '';
-const artList = () => art.filter(p => !artDay || p.shot === artDay);
+const artList = () => arrange(art.filter(p => !artDay || p.shot === artDay), 'graphic-grid');
 function showMoreArt() {
   const from = artShown, items = artList(); artShown += ART_BATCH;
   $('graphic-grid').append(...tiles(items, false, artDay, pickArtDay, from, artShown));
@@ -171,7 +171,7 @@ function render(instant) {
   const sports = cat === 'all' || cat === 'sports' ? data.sports || [] : [];
   const tags = [...new Set([...sports, ...inCat.map(p => p.tag).filter(Boolean)])];
   filterRow($('tags'), [['all', 'All'], ...tags.map(t => [t, t])], tag, v => tag = v);
-  list = inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred) && (!photoDay || p.shot === photoDay));
+  list = arrange(inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred) && (!photoDay || p.shot === photoDay)), 'grid');
   const now = [cat, tag, onlyStar, photoDay].join('|');
   if (now !== view) { view = now; shown = BATCH; }
   $('grid').replaceChildren(...tiles(list, instant, photoDay, pickPhotoDay, 0, shown));
@@ -181,10 +181,41 @@ function render(instant) {
   $('graphic-grid').replaceChildren(...tiles(artList(), instant, artDay, pickArtDay, 0, artShown));
   $('more-art').hidden = artList().length <= artShown;
   dayMenu($('art-day'), art.map(p => p.shot), artDay, pickArtDay);
-  $('video-grid').replaceChildren(...tiles(clips.filter(p => !clipDay || p.shot === clipDay), instant, clipDay, pickClipDay));
+  $('video-grid').replaceChildren(...tiles(arrange(clips.filter(p => !clipDay || p.shot === clipDay), 'video-grid'), instant, clipDay, pickClipDay));
   dayMenu($('clip-day'), clips.map(p => p.shot), clipDay, pickClipDay);
   $('note').hidden = list.length > 0;
   $('note').textContent = !shots.length ? 'No photos posted yet. Check back soon.' : tag !== 'all' && !inCat.some(p => p.tag === tag) ? `${tag} photos are coming soon.` : 'No photos match these filters. Choose a different one.';
+}
+
+// Two pictures from the same game date never sit side by side or on top of each other in a grid, as long as
+// there are enough other dates showing to keep them apart. The result is remembered, so "Show more" and
+// repeat visits to a filter keep the same order.
+const arranged = new Map();
+function arrange(items, grid) {
+  const cols = +getComputedStyle($(grid)).getPropertyValue('--cols') || 3;
+  const key = cols + '|' + items.map(p => p.id).join();
+  if (arranged.has(key)) return arranged.get(key);
+  let best, low = Infinity;
+  for (let attempt = 0; attempt < 300 && low >= 100; attempt++) {
+    const groups = new Map(), out = [];
+    for (const p of items) { const d = p.shot || p.id; groups.has(d) ? groups.get(d).push(p) : groups.set(d, [p]); }
+    let total = 0;
+    while (out.length < items.length) {
+      const i = out.length, left = i % cols ? out[i - 1] : null, up = out[i - cols];
+      // beside is worst, then above; a third picture of one sport in a row is only a tie-breaker
+      const cost = p => (p.shot && left?.shot === p.shot ? 1000 : 0) + (p.shot && up?.shot === p.shot ? 100 : 0)
+        + (p.tag && out[i - 1]?.tag === p.tag && out[i - 2]?.tag === p.tag ? 1 : 0);
+      const open = [...groups.values()].filter(g => g.length).map(g => [g, cost(g[0])]);
+      const min = Math.min(...open.map(o => o[1])), fit = open.filter(o => o[1] === min);
+      // dates with more pictures left go more often, so one date doesn't pile up at the end
+      let n = Math.random() * fit.reduce((sum, [g]) => sum + g.length ** 2, 0);
+      const [group] = fit.find(([g]) => (n -= g.length ** 2) < 0) || fit[0];
+      out.push(group.shift()); total += min;
+    }
+    if (total < low) { low = total; best = out; }
+  }
+  arranged.set(key, best || []);
+  return best || [];
 }
 
 // Each tile holds two buttons: the photo itself, and its date (which filters to that day)
@@ -313,6 +344,39 @@ if (!calm && matchMedia('(pointer: fine)').matches) {
   $('frame').onpointermove = e => { const r = $('frame').getBoundingClientRect(); $('frame').style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 3 + 'deg'); $('frame').style.setProperty('--rx', (.5 - (e.clientY - r.top) / r.height) * 3 + 'deg'); };
   $('frame').onpointerleave = () => { $('frame').style.removeProperty('--rx'); $('frame').style.removeProperty('--ry'); };
 }
+// crossing between phone and computer widths changes how many sit in a row
+matchMedia('(max-width:700px)').addEventListener('change', () => { if (data) render(true); });
+
+// The buttons that jump down the page glide there: a slow start and a soft landing, longer for longer trips.
+// Scrolling, tapping or pressing a key takes over straight away.
+let glide = 0;
+const stopGlide = () => { if (!glide) return; cancelAnimationFrame(glide); glide = 0; document.documentElement.style.scrollBehavior = ''; };
+['wheel', 'touchstart', 'mousedown', 'keydown'].forEach(type => addEventListener(type, stopGlide, { passive: true }));
+function glideTo(target) {
+  stopGlide();
+  const root = document.documentElement, from = scrollY;
+  // worked out on every frame, in case the page grows while moving
+  const end = () => Math.max(0, Math.min(root.scrollHeight - innerHeight, target.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0)));
+  const time = Math.min(1700, 750 + Math.abs(end() - from) * .12);
+  let start;
+  root.style.scrollBehavior = 'auto';
+  const step = now => {
+    start ??= now;
+    const t = Math.min(1, (now - start) / time), e = t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+    scrollTo(0, from + (end() - from) * e);
+    if (t < 1) glide = requestAnimationFrame(step); else stopGlide();
+  };
+  glide = requestAnimationFrame(step);
+}
+document.addEventListener('click', e => {
+  const link = e.target.closest?.('a[href^="#"]');
+  const target = link && document.getElementById(link.getAttribute('href').slice(1));
+  if (!target || calm || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  history.pushState(null, '', link.getAttribute('href'));
+  glideTo(target);
+});
+
 $('year').textContent = new Date().getFullYear();
 addEventListener('resize', fitMark);
 document.fonts.ready.then(fitMark);
