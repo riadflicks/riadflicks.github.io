@@ -217,16 +217,14 @@ let boxList = [];
 function paint() {
   const p = boxList[at];
   const img = $('lb-img'), video = $('lb-video'); img.classList.remove('swap');
-  const frame = $('lb-ig'), reel = p.video && /^(reel|p)\/[\w-]+$/.test(p.ig || '') ? p.ig : '';
-  video.pause(); video.hidden = !p.video || !!reel; img.hidden = !!p.video;
-  // Instagram only loads when someone opens a video that has a reel link
-  frame.hidden = !reel;
-  if (reel) frame.src = `https://www.instagram.com/${reel}/embed/`; else frame.removeAttribute('src');
-  if (!p.video || reel) { video.removeAttribute('src'); video.load(); }
-  if (p.video && !reel) {
+  video.pause(); video.hidden = !p.video; img.hidden = !!p.video;
+  video.onvolumechange = null; video.muted = !!p.muted;
+  // a video muted in the Studio stays muted, even from the player's own speaker button
+  video.onvolumechange = () => { if (p.muted && !video.muted) video.muted = true; };
+  if (p.video) {
     img.onload = null; video.poster = p.file; video.src = p.full; video.setAttribute('aria-label', label(p));
     video.play().catch(() => {}); // the play button is there if the browser waits for a tap
-  }
+  } else { video.removeAttribute('src'); video.load(); }
   img.onload = () => {
     void img.offsetWidth; img.classList.add('swap');
     img.onload = null;
@@ -241,7 +239,7 @@ function paint() {
 const step = d => { at = (at + d + boxList.length) % boxList.length; paint(); };
 function openBox(items, i) { boxList = items; at = i; paint(); $('lb').showModal(); document.body.style.overflow = 'hidden'; $('highlights').classList.add('paused'); }
 
-$('lb').onclose = () => { $('lb-video').pause(); $('lb-ig').removeAttribute('src'); document.body.style.overflow = ''; $('highlights').classList.toggle('paused', paused); };
+$('lb').onclose = () => { $('lb-video').pause(); document.body.style.overflow = ''; $('highlights').classList.toggle('paused', paused); };
 // fade out before closing, for both the button and the Escape key
 function closeBox() {
   if (calm) return $('lb').close();

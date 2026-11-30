@@ -213,6 +213,3 @@ dialog[open] .lb-video{opacity:1}
 @media (max-width:520px){.nav a{padding-inline:9px;font-size:13px}}
 .cta.more{display:block;margin:34px auto 0;border:0;font:inherit;font-weight:600;cursor:pointer}
 .cta.more[hidden]{display:none}
-.lb-ig{border:0;max-width:430px;justify-self:center;margin:0 auto;background:#fff;border-radius:14px}
-dialog[open] .lb-ig{opacity:1}
-.lb-ig[hidden]{display:none}
