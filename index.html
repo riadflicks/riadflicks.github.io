@@ -10,8 +10,26 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ba0c2f'/%3E%3Cpath d='M16 5l3 7.5 8 .6-6 5.200 1.900 7.800L16 22l-6.900 4.100L11 18.300 5 13.100l8-.6z' fill='%23ffd31a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/base.css">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/glass.css">
+<style>
+#loader{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(80% 70% at 75% 35%,#7d0620,transparent 70%),#0a0506;transition:opacity .6s ease,visibility .6s}
+#loader p{font:italic 900 clamp(30px,6vw,46px)/1.2 "RF Display","Arial Black",sans-serif;letter-spacing:-.04em;color:#fff;font-synthesis:none}
+#loader span{width:170px;height:4px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
+#loader span::after{content:"";display:block;width:40%;height:100%;border-radius:9px;background:#fff;animation:sweep 1.2s ease-in-out infinite}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+#loader.done{opacity:0;visibility:hidden}
+/* entrances and the slideshow timer wait until the screen lifts */
+html.loading .nav,html.loading .hero *,html.loading .band *{animation-play-state:paused!important}
+</style>
+<noscript><style>#loader{display:none}</style></noscript>
+<script>
+// lifts the loading screen; the timer is a backstop for a very slow connection or an error
+function reveal() { document.documentElement.classList.remove('loading'); document.getElementById('loader')?.classList.add('done'); }
+document.documentElement.classList.add('loading'); setTimeout(reveal, 9000);
+</script>
 </head>
 <body>
+<div id="loader" role="status" aria-label="Loading"><p aria-hidden="true">@riadflicks</p><span></span></div>
 <div class="silk" aria-hidden="true"><canvas id="silk"></canvas></div>
 <nav class="nav" aria-label="Main">
   <a href="#work">Photos</a>
