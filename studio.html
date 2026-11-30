@@ -25,7 +25,6 @@
     <section class="panel">
       <div class="row">
         <label>Sport <select id="tag"></select><input id="tag-new" placeholder="Type the sport or event" aria-label="New sport or event" hidden></label>
-        <label>Game date <input id="shot" type="date"></label>
         <label>Type <select id="cat"></select></label>
               </div>
       <label class="drop" id="drop">Add photos (pick as many as you like)<input id="files" type="file" accept="image/*" multiple></label>
@@ -62,6 +61,23 @@
     <label>Type <select id="e-cat"></select></label>
     <label>Caption <input id="e-caption"></label>
     <div class="head"><button type="button" id="e-cancel">Cancel</button><button class="primary">Apply</button></div>
+  </form>
+</dialog>
+<dialog id="dater" aria-labelledby="d-title">
+  <form method="dialog">
+    <h2 id="d-title">Game date</h2>
+    <p id="d-note"></p>
+    <div id="d-photos" class="thumbs"></div>
+    <label>Game date <input id="shot" type="date"></label>
+    <div class="head"><button type="button" id="d-cancel">Cancel</button><button class="primary" id="d-add" autofocus>Add photos</button></div>
+  </form>
+</dialog>
+<dialog id="dupes" aria-labelledby="u-title">
+  <form method="dialog">
+    <h2 id="u-title">Duplicate photo</h2>
+    <p id="u-note"></p>
+    <div id="u-photos" class="thumbs"></div>
+    <div class="head choices"><button value="skip">Cancel</button><span><button value="add" id="u-add">Add</button><button class="primary" value="replace" autofocus>Replace</button></span></div>
   </form>
 </dialog>
 <p class="toast" id="toast" role="alert" hidden></p>
