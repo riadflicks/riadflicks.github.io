@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Studio | @riadflicks</title>
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/studio.css">
+</head>
+<body>
+<header><div class="wrap"><h1>Studio</h1><div><a href="./" target="_blank">View site</a> <button id="out" hidden>Disconnect</button></div></div></header>
+<main class="wrap">
+  <form id="connect" class="panel">
+    <h2>Connect to your site</h2>
+    <p>Paste your GitHub access key once. It stays in this browser, so only use a device that is yours. The README explains how to make the key.</p>
+    <label>GitHub username <input id="owner" required autocomplete="username"></label>
+    <label>Repository name <input id="repo" required></label>
+    <label>Access key <input id="token" type="password" required autocomplete="off"></label>
+    <button class="primary">Connect</button>
+  </form>
+  <div id="app" hidden>
+    <nav class="tabs" id="tabs" aria-label="Studio sections"><button type="button" data-view="upload" aria-pressed="true">Upload</button><button type="button" data-view="library" aria-pressed="false">Your photos <span id="count"></span></button></nav>
+    <div id="view-upload" class="view">
+    <section class="panel">
+      <div class="row">
+        <label>Sport <select id="tag"></select><input id="tag-new" placeholder="Type the sport or event" aria-label="New sport or event" hidden></label>
+        <label>Game date <input id="shot" type="date"></label>
+        <label>Type <select id="cat"></select></label>
+              </div>
+      <label class="drop" id="drop">Add photos (pick as many as you like)<input id="files" type="file" accept="image/*" multiple></label>
+      <p id="progress" role="status"></p>
+    </section>
+    <details class="panel">
+      <summary>Photography types and contact info</summary>
+      <p id="catlist"></p>
+      <div class="row"><label>New type <input id="newcat" placeholder="Prom"></label><button id="addcat">Add type</button></div>
+      <label>Contact message <input id="contact"></label>
+      <label>Public email (optional) <input id="email" type="email"></label>
+    </details>
+    </div>
+    <section id="view-library" class="view" hidden>
+      <div class="head"><h2>Your photos</h2><button type="button" id="selectall">Select all</button></div>
+      <p>Tap photos to select them. Tap the star to highlight, or the layers icon for a Photoshop graphic. Publish when you are done.</p>
+      <div class="filterbar" id="filterbar">
+        <div class="chips" id="f-sport" role="group" aria-label="Sport"></div>
+        <label class="f-date"><span class="sr">Game date</span><select id="f-date"></select></label>
+        <div class="chips" role="group" aria-label="Show only"><button type="button" id="f-art" aria-pressed="false">Graphics</button><button type="button" id="f-star" aria-pressed="false">&#9733; Highlights</button></div>
+      </div>
+      <p id="empty">Nothing here yet.</p>
+      <div class="cards" id="cards"></div>
+    </section>
+  </div>
+</main>
+<div class="publish" id="publishbar" hidden><p id="status" role="status"></p><div class="actions" id="actions" hidden><button id="starsel">Star</button><button id="editsel">Edit</button><button id="delsel">Delete</button><button id="done">Cancel</button></div><button class="primary" id="publish">Publish</button></div>
+<dialog id="editor" aria-labelledby="e-title">
+  <form method="dialog">
+    <h2 id="e-title">Edit</h2>
+    <label>Section <select id="e-section"><option value="" disabled>Mixed</option><option value="photo">Photo</option><option value="graphic">Graphic</option></select></label>
+    <label>Sport <select id="e-tag"></select><input id="e-tag-new" placeholder="Type the sport or event" aria-label="New sport or event" hidden></label>
+    <label>Game date <input id="e-shot" type="date"></label>
+    <label>Type <select id="e-cat"></select></label>
+    <label>Caption <input id="e-caption"></label>
+    <div class="head"><button type="button" id="e-cancel">Cancel</button><button class="primary">Apply</button></div>
+  </form>
+</dialog>
+<p class="toast" id="toast" role="alert" hidden></p>
+<script src="assets/original.js"></script>
+<script src="assets/fields.js"></script>
+<script src="assets/studio.js"></script>
+</body>
+</html>

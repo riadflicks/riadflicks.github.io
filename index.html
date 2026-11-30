@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riad Muallem | @riadflicks sports photography</title>
+<meta name="description" content="Sports photography by Riad Muallem (@riadflicks). Cobb Sports Media intern, UGA commit.">
+<meta property="og:title" content="Riad Muallem | @riadflicks">
+<meta name="theme-color" content="#0a0506">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ba0c2f'/%3E%3Cpath d='M16 5l3 7.5 8 .6-6 5.200 1.900 7.800L16 22l-6.900 4.100L11 18.300 5 13.100l8-.6z' fill='%23ffd31a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="silk" aria-hidden="true"><canvas id="silk"></canvas></div>
+<nav class="nav" aria-label="Main">
+  <a href="#work">Photos</a>
+  <a href="#graphics" id="graphics-link" hidden>Graphics</a>
+  <a href="#contact">Contact</a>
+  <a class="ig" href="https://instagram.com/riadflicks" target="_blank" rel="noopener">Instagram</a>
+</nav>
+<header class="hero wrap">
+  <div class="about">
+    <div class="mark-line"><h1 class="mark" id="mark">@riadflicks</h1></div>
+    <div class="intro">
+      <p class="who">Riad Muallem</p>
+      <ul class="roles">
+        <li>Cobb Sports Media intern</li>
+        <li class="commit">UGA commit</li>
+      </ul>
+      <p id="kind">Sports photography</p>
+      <a class="cta" href="#work">See the photos</a>
+    </div>
+  </div>
+  <section class="stage-wrap" id="highlights" aria-label="Highlights">
+    <div class="frame" id="frame"><div class="stage" id="stage"></div></div>
+    <div class="stage-bar" id="bar" hidden>
+      <button class="round" id="prev" aria-label="Previous highlight">&#8592;</button>
+      <div class="dots" id="dots"></div>
+      <button class="round" id="next" aria-label="Next highlight">&#8594;</button>
+      <button class="round" id="pause" aria-label="Pause slideshow">&#10073;&#10073;</button>
+    </div>
+  </section>
+</header>
+<div class="band" aria-hidden="true"><div class="track" id="track"></div></div>
+<main class="wrap" id="work">
+  <h2 class="reveal">The photos</h2>
+  <div class="toolbar">
+    <div class="groups">
+      <div class="filters" id="cats" role="group" aria-label="Type of photography"></div>
+      <div class="filters" id="tags" role="group" aria-label="Sport or event"></div>
+      <div class="filters day-menu" id="day" role="group" aria-label="Game date" hidden></div>
+    </div>
+    <div class="groups">
+      <div class="filters" id="sizes" role="group" aria-label="Photo size"><button data-set="s">Small</button><button data-set="m">Medium</button><button data-set="l">Big</button></div>
+      <div class="filters" id="star-filter" hidden><button id="only-star" aria-pressed="false">&#9733; Highlights only</button></div>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="note" id="note" hidden></p>
+</main>
+<section class="wrap graphics" id="graphics" hidden>
+  <h2 class="reveal">Graphics</h2>
+  <p class="sub reveal">Posters and edits made in Photoshop.</p>
+  <div class="filters day-menu" id="art-day" role="group" aria-label="Game date" hidden></div>
+  <div class="grid" id="graphic-grid"></div>
+</section>
+<footer class="wrap" id="contact">
+  <div class="card-cta reveal">
+    <p id="contact-line">Have a question or inquiry? Send me a message on Instagram.</p>
+    <a class="cta" href="https://instagram.com/riadflicks" target="_blank" rel="noopener">Message @riadflicks</a>
+    <a class="cta" id="mail" hidden>Email me</a>
+  </div>
+  <p class="small">&#169; <span id="year"></span> Riad Muallem. All photos belong to the photographer.</p>
+</footer>
+<dialog id="lb" aria-label="Photo viewer">
+  <div class="lb-top"><p id="lb-cap"></p><button class="round" id="lb-close" aria-label="Close">&#215;</button></div>
+  <img class="lb-img" id="lb-img" alt="">
+  <div class="lb-nav"><button class="round" id="lb-prev" aria-label="Previous photo">&#8592;</button><button class="round" id="lb-next" aria-label="Next photo">&#8594;</button></div>
+</dialog>
+<script src="assets/silk.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>
