@@ -49,7 +49,7 @@
       "tag": "Basketball",
       "title": "",
       "starred": false,
-      "shot": "",
+      "shot": "2026-11-10",
       "date": "2026-11-12T15:47:03.000Z",
       "graphic": true
     },
@@ -161,9 +161,10 @@
       "category": "sports",
       "tag": "Basketball",
       "title": "",
-      "starred": true,
-      "shot": "",
-      "date": "2026-11-11T20:27:32.000Z"
+      "starred": false,
+      "shot": "2026-11-10",
+      "date": "2026-11-11T20:27:32.000Z",
+      "graphic": true
     },
     {
       "id": "mx3ihvfbbpy2q",
@@ -176,7 +177,7 @@
       "tag": "Basketball",
       "title": "",
       "starred": false,
-      "shot": "",
+      "shot": "2026-11-10",
       "date": "2026-11-12T15:12:34.000Z"
     }
   ],
