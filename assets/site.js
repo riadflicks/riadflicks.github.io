@@ -153,6 +153,17 @@ function showMore() {
   if ($('more').hidden) $('grid').children[from]?.querySelector('.open').focus({ preventScroll: true });
 }
 
+// Graphics do the same, nine at a time
+const ART_BATCH = 9;
+let artShown = ART_BATCH, artView = '';
+const artList = () => art.filter(p => !artDay || p.shot === artDay);
+function showMoreArt() {
+  const from = artShown, items = artList(); artShown += ART_BATCH;
+  $('graphic-grid').append(...tiles(items, false, artDay, pickArtDay, from, artShown));
+  $('more-art').hidden = items.length <= artShown;
+  if ($('more-art').hidden) $('graphic-grid').children[from]?.querySelector('.open').focus({ preventScroll: true });
+}
+
 function render(instant) {
   const used = data.categories.filter(c => shots.some(p => p.category === c.id));
   filterRow($('cats'), [['all', 'All'], ...used.map(c => [c.id, c.name])], cat, v => { cat = v; tag = 'all'; });
@@ -166,7 +177,9 @@ function render(instant) {
   $('grid').replaceChildren(...tiles(list, instant, photoDay, pickPhotoDay, 0, shown));
   $('more').hidden = list.length <= shown;
   dayMenu($('day'), inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred)).map(p => p.shot), photoDay, pickPhotoDay);
-  $('graphic-grid').replaceChildren(...tiles(art.filter(p => !artDay || p.shot === artDay), instant, artDay, pickArtDay));
+  if (artDay !== artView) { artView = artDay; artShown = ART_BATCH; }
+  $('graphic-grid').replaceChildren(...tiles(artList(), instant, artDay, pickArtDay, 0, artShown));
+  $('more-art').hidden = artList().length <= artShown;
   dayMenu($('art-day'), art.map(p => p.shot), artDay, pickArtDay);
   $('video-grid').replaceChildren(...tiles(clips.filter(p => !clipDay || p.shot === clipDay), instant, clipDay, pickClipDay));
   dayMenu($('clip-day'), clips.map(p => p.shot), clipDay, pickClipDay);
@@ -280,6 +293,7 @@ let x0 = null;
 $('lb').ontouchstart = e => x0 = e.touches.length === 1 ? e.touches[0].clientX : null;
 $('lb').ontouchend = e => { const d = x0 === null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50) step(d > 0 ? -1 : 1); };
 $('more').onclick = showMore;
+$('more-art').onclick = showMoreArt;
 $('prev').onclick = () => showHero(hero - 1);
 $('next').onclick = () => showHero(hero + 1);
 $('only-star').onclick = () => change(() => { onlyStar = !onlyStar; $('only-star').setAttribute('aria-pressed', onlyStar); });
