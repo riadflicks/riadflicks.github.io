@@ -118,6 +118,16 @@ function filterRow(box, items, current, pick) {
   box.hidden = items.length < 3; // "All" plus one choice isn't a choice
 }
 
+// The photo grid shows a batch at a time; changing a filter starts again from the first batch
+const BATCH = 30;
+let shown = BATCH, view = '';
+function showMore() {
+  const from = shown; shown += BATCH;
+  $('grid').append(...tiles(list, false, photoDay, pickPhotoDay, from, shown));
+  $('more').hidden = list.length <= shown;
+  if ($('more').hidden) $('grid').children[from]?.querySelector('.open').focus({ preventScroll: true });
+}
+
 function render(instant) {
   const used = data.categories.filter(c => shots.some(p => p.category === c.id));
   filterRow($('cats'), [['all', 'All'], ...used.map(c => [c.id, c.name])], cat, v => { cat = v; tag = 'all'; });
@@ -126,7 +136,10 @@ function render(instant) {
   const tags = [...new Set([...sports, ...inCat.map(p => p.tag).filter(Boolean)])];
   filterRow($('tags'), [['all', 'All'], ...tags.map(t => [t, t])], tag, v => tag = v);
   list = inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred) && (!photoDay || p.shot === photoDay));
-  $('grid').replaceChildren(...tiles(list, instant, photoDay, pickPhotoDay));
+  const now = [cat, tag, onlyStar, photoDay].join('|');
+  if (now !== view) { view = now; shown = BATCH; }
+  $('grid').replaceChildren(...tiles(list, instant, photoDay, pickPhotoDay, 0, shown));
+  $('more').hidden = list.length <= shown;
   dayMenu($('day'), inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred)).map(p => p.shot), photoDay, pickPhotoDay);
   $('graphic-grid').replaceChildren(...tiles(art.filter(p => !artDay || p.shot === artDay), instant, artDay, pickArtDay));
   dayMenu($('art-day'), art.map(p => p.shot), artDay, pickArtDay);
@@ -137,8 +150,9 @@ function render(instant) {
 }
 
 // Each tile holds two buttons: the photo itself, and its date (which filters to that day)
-function tiles(items, instant, picked, pickDay) {
-  return items.map((p, i) => {
+function tiles(items, instant, picked, pickDay, from = 0, to = items.length) {
+  return items.slice(from, to).map((p, k) => {
+    const i = from + k; // the viewer still steps through every photo that matches
     const open = el('button', { className: 'open', ariaLabel: 'Open ' + label(p) },
       el('span', { className: 'pic' }, el('img', { src: p.thumb, alt: label(p), width: p.w, height: p.h, loading: 'lazy' })));
     open.onclick = () => openBox(items, i);
@@ -203,11 +217,16 @@ let boxList = [];
 function paint() {
   const p = boxList[at];
   const img = $('lb-img'), video = $('lb-video'); img.classList.remove('swap');
-  video.pause(); video.hidden = !p.video; img.hidden = !!p.video;
-  if (p.video) {
+  const frame = $('lb-ig'), reel = p.video && /^(reel|p)\/[\w-]+$/.test(p.ig || '') ? p.ig : '';
+  video.pause(); video.hidden = !p.video || !!reel; img.hidden = !!p.video;
+  // Instagram only loads when someone opens a video that has a reel link
+  frame.hidden = !reel;
+  if (reel) frame.src = `https://www.instagram.com/${reel}/embed/`; else frame.removeAttribute('src');
+  if (!p.video || reel) { video.removeAttribute('src'); video.load(); }
+  if (p.video && !reel) {
     img.onload = null; video.poster = p.file; video.src = p.full; video.setAttribute('aria-label', label(p));
     video.play().catch(() => {}); // the play button is there if the browser waits for a tap
-  } else { video.removeAttribute('src'); video.load(); }
+  }
   img.onload = () => {
     void img.offsetWidth; img.classList.add('swap');
     img.onload = null;
@@ -222,7 +241,7 @@ function paint() {
 const step = d => { at = (at + d + boxList.length) % boxList.length; paint(); };
 function openBox(items, i) { boxList = items; at = i; paint(); $('lb').showModal(); document.body.style.overflow = 'hidden'; $('highlights').classList.add('paused'); }
 
-$('lb').onclose = () => { $('lb-video').pause(); document.body.style.overflow = ''; $('highlights').classList.toggle('paused', paused); };
+$('lb').onclose = () => { $('lb-video').pause(); $('lb-ig').removeAttribute('src'); document.body.style.overflow = ''; $('highlights').classList.toggle('paused', paused); };
 // fade out before closing, for both the button and the Escape key
 function closeBox() {
   if (calm) return $('lb').close();
@@ -237,6 +256,7 @@ $('lb').onkeydown = e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'A
 let x0 = null;
 $('lb').ontouchstart = e => x0 = e.touches.length === 1 ? e.touches[0].clientX : null;
 $('lb').ontouchend = e => { const d = x0 === null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50) step(d > 0 ? -1 : 1); };
+$('more').onclick = showMore;
 $('prev').onclick = () => showHero(hero - 1);
 $('next').onclick = () => showHero(hero + 1);
 $('only-star').onclick = () => change(() => { onlyStar = !onlyStar; $('only-star').setAttribute('aria-pressed', onlyStar); });

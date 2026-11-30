@@ -237,6 +237,10 @@ $('delsel').onclick = () => {
   picked.forEach(id => pending.delete(id)); picked.clear(); render();
 };
 
+// Instagram links are stored as "reel/CODE"; the tracking part of a copied link is dropped
+const reel = text => { const m = /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]+)/i.exec(text.trim()); return m ? `${m[1].toLowerCase() === 'p' ? 'p' : 'reel'}/${m[2]}` : ''; };
+$('e-ig').oninput = e => e.target.setCustomValidity(!e.target.value.trim() || reel(e.target.value) ? '' : 'Paste the link from the reel itself, like instagram.com/reel/...');
+
 // Edit: only the boxes you change are applied to the selected photos
 $('editsel').onclick = () => {
   const many = chosen().length > 1, first = chosen()[0];
@@ -248,7 +252,9 @@ $('editsel').onclick = () => {
   $('e-cat').parentElement.hidden = draft.categories.length < 2;
   $('e-tag-new').value = ''; sportList('e-tag', same('tag'), 'Leave as is'); $('e-shot').value = same('shot');
   $('e-caption').value = first.title || ''; $('e-caption').parentElement.hidden = many;
-  for (const id of ['e-section', 'e-cat', 'e-shot', 'e-caption']) $(id).dataset.was = $(id).value;
+  $('e-ig').value = !many && first.ig ? `https://www.instagram.com/${first.ig}/` : ''; $('e-ig').setCustomValidity('');
+  $('e-ig').parentElement.hidden = many || !first.video;
+  for (const id of ['e-section', 'e-cat', 'e-shot', 'e-caption', 'e-ig']) $(id).dataset.was = $(id).value;
   $('e-tag').dataset.was = sportValue('e-tag');
   syncFields();
   $('editor').showModal();
@@ -262,6 +268,7 @@ $('editor').querySelector('form').onsubmit = () => {
     if (sportValue('e-tag') && sportValue('e-tag') !== $('e-tag').dataset.was) p.tag = sportValue('e-tag');
     if (changed('e-shot')) p.shot = $('e-shot').value;
     if (changed('e-caption') && chosen().length === 1) p.title = $('e-caption').value.trim();
+    if (changed('e-ig') && chosen().length === 1 && p.video) { if (reel($('e-ig').value)) p.ig = reel($('e-ig').value); else delete p.ig; }
   }
   picked.clear(); render();
 };
@@ -339,6 +346,7 @@ function askDuplicates(added) {
         // the new copy keeps the star, graphic mark and caption
         if (old.starred) copy.starred = true;
         if (old.graphic) copy.graphic = true;
+        if (old.ig) copy.ig = old.ig;
         copy.title ||= old.title; copy.tag ||= old.tag; copy.shot ||= old.shot;
         drop(old.id);
       }
