@@ -892,22 +892,6 @@
       "date": "2026-10-25T17:52:12.000Z"
     },
     {
-      "id": "mx3mdb5zmtptr",
-      "file": "photos/mx3mdb5zmtptr.jpg",
-      "thumb": "photos/mx3mdb5zmtptr-small.jpg",
-      "full": "photos/mx3mdb5zmtptr-original.jpg",
-      "w": 1638,
-      "h": 2048,
-      "category": "sports",
-      "tag": "Football",
-      "title": "",
-      "starred": false,
-      "small": true,
-      "shot": "2026-10-16",
-      "sha": "043f0dfd7f1579e0b78d65130ac156a28a9ed9bd",
-      "date": "2026-10-23T14:49:37.000Z"
-    },
-    {
       "id": "mx3mdb7doj1tc",
       "file": "photos/mx3mdb7doj1tc.jpg",
       "thumb": "photos/mx3mdb7doj1tc-small.jpg",
@@ -1259,7 +1243,8 @@
       "small": true,
       "shot": "2026-10-02",
       "sha": "33941008910ee8ca46a907e9f7983cd4fbf406ef",
-      "date": "2026-10-16T17:55:10.000Z"
+      "date": "2026-10-16T17:55:10.000Z",
+      "graphic": true
     },
     {
       "id": "mx3o10azttlzq",
