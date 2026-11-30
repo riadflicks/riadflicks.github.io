@@ -127,21 +127,24 @@ function pickPhoto(id, range) {
   anchor = id; updateBar();
 }
 
-// --- Upload and Your photos are separate screens
+// --- Upload, Your photos (graphics included) and Your videos are separate screens
 function show(view) {
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.view === view);
-  $('view-upload').hidden = view !== 'upload'; $('view-library').hidden = view !== 'library';
-  if (view === 'upload' && picked.size) { picked.clear(); render(); }
-  scrollTo(0, 0);
+  $('view-upload').hidden = view !== 'upload'; $('view-library').hidden = view === 'upload';
+  picked.clear();
+  if (view !== 'upload' && view !== filter.kind) Object.assign(filter, { kind: view, sport: '', date: '', art: false, star: false });
+  render(); scrollTo(0, 0);
 }
 
 // --- filters. Changing one clears the selection, so nothing hidden can be edited or deleted
-const filter = { sport: '', date: '', art: false, video: false, star: false };
-const matches = p => (!filter.sport || p.tag === filter.sport) && (!filter.date || p.shot === filter.date) && (!filter.art || p.graphic) && (!filter.video || p.video) && (!filter.star || p.starred);
+const filter = { kind: 'photo', sport: '', date: '', art: false, star: false };
+const inTab = p => !!p.video === (filter.kind === 'video');
+const noun = n => `${filter.kind}${n === 1 ? '' : 's'}`;
+const matches = p => inTab(p) && (!filter.sport || p.tag === filter.sport) && (!filter.date || p.shot === filter.date) && (!filter.art || p.graphic) && (!filter.star || p.starred);
 const visible = () => draft.photos.filter(matches);
 function setFilter(change) { Object.assign(filter, change); picked.clear(); render(); }
 function drawFilters() {
-  const sports = [...new Set(draft.photos.map(p => p.tag).filter(Boolean))].sort();
+  const sports = [...new Set(draft.photos.filter(inTab).map(p => p.tag).filter(Boolean))].sort();
   if (!sports.includes(filter.sport)) filter.sport = '';
   $('f-sport').replaceChildren(...['', ...sports].map(name => {
     const b = el('button', { type: 'button', textContent: name || 'All' });
@@ -149,12 +152,13 @@ function drawFilters() {
     b.onclick = () => setFilter({ sport: name, date: '' });
     return b;
   }));
-  const dates = [...new Set(draft.photos.filter(p => !filter.sport || p.tag === filter.sport).map(p => p.shot).filter(Boolean))].sort().reverse();
+  const dates = [...new Set(draft.photos.filter(p => inTab(p) && (!filter.sport || p.tag === filter.sport)).map(p => p.shot).filter(Boolean))].sort().reverse();
   if (!dates.includes(filter.date)) filter.date = '';
   $('f-date').replaceChildren(el('option', { value: '', textContent: 'All dates' }), ...dates.map(d => el('option', { value: d, textContent: new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) })));
   $('f-date').value = filter.date;
-  $('f-art').setAttribute('aria-pressed', filter.art); $('f-video').setAttribute('aria-pressed', filter.video); $('f-star').setAttribute('aria-pressed', filter.star);
-  $('filterbar').hidden = !draft.photos.length;
+  $('f-art').setAttribute('aria-pressed', filter.art); $('f-star').setAttribute('aria-pressed', filter.star);
+  $('f-art').hidden = filter.kind === 'video';
+  $('filterbar').hidden = !draft.photos.some(inTab);
 }
 
 // One thumbnail per photo: tap it to select, tap the star to highlight
@@ -192,8 +196,12 @@ function card(p, extra) {
   const art = el('button', { className: 'art', type: 'button', ariaLabel: 'Graphic: ' + name, title: 'Mark as graphic', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>' });
   art.setAttribute('aria-pressed', !!p.graphic);
   art.onclick = () => { if (p.graphic) delete p.graphic; else p.graphic = true; render(); };
+  // videos get a mute toggle in that spot. It is a setting only, so the file is untouched
+  const mute = el('button', { className: 'art', type: 'button', ariaLabel: 'Mute: ' + name, title: p.muted ? 'Unmute sound' : 'Mute sound', innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.500 9.5z"/><path d="${p.muted ? 'M16.500 9.500l5 5M21.500 9.500l-5 5' : 'M16.500 9a4 4 0 010 6M19 6.500a8 8 0 010 11'}"/></svg>` });
+  mute.setAttribute('aria-pressed', !!p.muted);
+  mute.onclick = () => { if (p.muted) delete p.muted; else p.muted = true; render(); };
   const info = [p.tag, p.shot && new Date(p.shot + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(', ');
-  const box = el('div', { className: 'card' + (isNew ? ' new' : '') }, pick, ...(p.video ? [] : [art]), star, el('span', { className: 'info', textContent: (isNew ? 'New. ' : '') + (p.video ? (p.muted ? 'Video, muted. ' : 'Video. ') : '') + info }));
+  const box = el('div', { className: 'card' + (isNew ? ' new' : '') }, pick, p.video ? mute : art, star, el('span', { className: 'info', textContent: (isNew ? 'New. ' : '') + (p.video ? (p.muted ? 'Video, muted. ' : 'Video. ') : '') + info }));
   if (extra) box.append(el('span', { className: 'dupe', textContent: 'Duplicate' }));
   return box;
 }
@@ -205,13 +213,16 @@ function render() {
   for (const id of picked) if (!draft.photos.some(p => p.id === id)) picked.delete(id);
   drawFilters();
   const sorted = visible().sort((a, b) => pending.has(b.id) - pending.has(a.id) || (b.shot || '').localeCompare(a.shot || '') || b.date.localeCompare(a.date));
-  $('speed').hidden = !slow().length; $('speed').textContent = 'Speed up my site';
+  $('speed').hidden = filter.kind === 'video' || !slow().length; $('speed').textContent = 'Speed up my site';
   const extra = duplicates();
   $('cards').replaceChildren(...sorted.map(p => card(p, extra.has(p.id))));
   $('empty').hidden = sorted.length > 0;
-  $('empty').textContent = draft.photos.length ? 'No photos match these filters.' : 'Nothing here yet. Add photos in the Upload tab.';
+  $('empty').textContent = draft.photos.some(inTab) ? `No ${noun()} match these filters.` : `No ${noun()} yet. Add them in the Upload tab.`;
+  $('lib-title').textContent = `Your ${noun()}`;
+  $('lib-help').textContent = `Tap ${noun()} to select them, or click one and Shift-click another to select everything in between. Tap the star to highlight, or the ${filter.kind === 'video' ? 'speaker icon to mute its sound' : 'layers icon for a Photoshop graphic'}. Publish when you are done.`;
   $('selectall').hidden = !sorted.length;
-  $('count').textContent = draft.photos.length || '';
+  $('count').textContent = draft.photos.filter(p => !p.video).length || '';
+  $('vcount').textContent = draft.photos.filter(p => p.video).length || '';
   $('catlist').textContent = 'Current types: ' + draft.categories.map(c => c.name).join(', ');
   $('contact').value = draft.settings.contact || '';
   $('email').value = draft.settings.email || '';
@@ -232,23 +243,17 @@ $('starsel').onclick = () => {
 };
 $('delsel').onclick = () => {
   const n = picked.size, live = chosen().filter(p => !pending.has(p.id)).length;
-  if (live && !confirm(`Delete ${n} ${n === 1 ? 'photo' : 'photos'}? They leave your site when you publish.`)) return;
+  if (live && !confirm(`Delete ${n} ${noun(n)}? They leave your site when you publish.`)) return;
   draft.photos = draft.photos.filter(p => !picked.has(p.id));
   picked.forEach(id => pending.delete(id)); picked.clear(); render();
 };
-
-// Mute is a setting on the video, so the file itself is untouched and it can be undone
-function muteButton(muted) {
-  $('e-mute').dataset.now = muted ? '1' : '';
-  $('e-mute').textContent = muted ? 'Unmute sound' : 'Mute sound';
-}
-$('e-mute').onclick = () => muteButton(!$('e-mute').dataset.now);
 
 // Edit: only the boxes you change are applied to the selected photos
 $('editsel').onclick = () => {
   const many = chosen().length > 1, first = chosen()[0];
   const same = key => chosen().every(p => (p[key] || '') === (first[key] || '')) ? first[key] || '' : '';
-  $('e-title').textContent = many ? `Edit ${picked.size} photos` : 'Edit photo';
+  $('e-title').textContent = many ? `Edit ${picked.size} ${noun()}` : `Edit ${noun(1)}`;
+  $('e-section').parentElement.hidden = filter.kind === 'video';
   $('e-section').value = chosen().every(p => !!p.graphic === !!first.graphic) ? (first.graphic ? 'graphic' : 'photo') : '';
   options($('e-cat'), same('category'));
   if (!same('category')) $('e-cat').selectedIndex = -1;
@@ -257,8 +262,6 @@ $('editsel').onclick = () => {
   $('e-caption').value = first.title || ''; $('e-caption').parentElement.hidden = many;
   for (const id of ['e-section', 'e-cat', 'e-shot', 'e-caption']) $(id).dataset.was = $(id).value;
   $('e-tag').dataset.was = sportValue('e-tag');
-  $('e-mute').hidden = !chosen().every(p => p.video);
-  muteButton(chosen().every(p => p.muted)); $('e-mute').dataset.was = $('e-mute').dataset.now;
   syncFields();
   $('editor').showModal();
 };
@@ -271,7 +274,6 @@ $('editor').querySelector('form').onsubmit = () => {
     if (sportValue('e-tag') && sportValue('e-tag') !== $('e-tag').dataset.was) p.tag = sportValue('e-tag');
     if (changed('e-shot')) p.shot = $('e-shot').value;
     if (changed('e-caption') && chosen().length === 1) p.title = $('e-caption').value.trim();
-    if (p.video && $('e-mute').dataset.now !== $('e-mute').dataset.was) { if ($('e-mute').dataset.now) p.muted = true; else delete p.muted; }
   }
   picked.clear(); render();
 };
@@ -491,7 +493,8 @@ async function addFiles(files, days) {
   $('progress').textContent = '';
   $('files').disabled = false;
   // jump to the new photos, ready to star and publish
-  if (files.length > bad.length + big.length) { Object.assign(filter, { sport: '', date: '', art: false, video: false, star: false }); picked.clear(); render(); show('library'); }
+  const fresh = draft.photos.slice(draft.photos.length - (files.length - bad.length - big.length));
+  if (files.length > bad.length + big.length) { filter.kind = ''; show(fresh.every(p => p.video) ? 'video' : 'photo'); }
   else render();
   askDuplicates(draft.photos.slice(draft.photos.length - (files.length - bad.length - big.length)));
   if (big.length) toast(`Could not shrink ${big.join(', ')}. Export it at 1080p, about 10,000 kb/s, under 50 MB, and add it again.`);
@@ -561,7 +564,6 @@ $('publish').onclick = publish;
 for (const b of $('tabs').children) b.onclick = () => show(b.dataset.view);
 $('f-date').onchange = () => setFilter({ date: $('f-date').value });
 $('f-art').onclick = () => setFilter({ art: !filter.art });
-$('f-video').onclick = () => setFilter({ video: !filter.video });
 $('f-star').onclick = () => setFilter({ star: !filter.star });
 $('files').onchange = e => { askDate([...e.target.files]); e.target.value = ''; };
 const drop = $('drop');
