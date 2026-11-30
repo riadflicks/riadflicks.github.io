@@ -1277,6 +1277,39 @@
       "shot": "2026-10-02",
       "sha": "1cff02b1e00a867bb73d5565fff799a3c575a929",
       "date": "2026-10-16T12:43:12.000Z"
+    },
+    {
+      "id": "mx3o54kkpizfu",
+      "file": "photos/mx3o54kkpizfu.jpg",
+      "thumb": "photos/mx3o54kkpizfu-small.jpg",
+      "full": "photos/mx3o54kkpizfu-original.jpg",
+      "w": 1638,
+      "h": 2048,
+      "category": "sports",
+      "tag": "",
+      "title": "",
+      "starred": false,
+      "small": true,
+      "shot": "2026-09-18",
+      "sha": "1fa39335afdc55581693b8e83c1f20db0d18fe77",
+      "date": "2026-10-16T00:18:26.000Z",
+      "graphic": true
+    },
+    {
+      "id": "mx3o54mm45u93",
+      "file": "photos/mx3o54mm45u93.jpg",
+      "thumb": "photos/mx3o54mm45u93-small.jpg",
+      "full": "photos/mx3o54mm45u93-original.jpg",
+      "w": 1729,
+      "h": 2048,
+      "category": "sports",
+      "tag": "",
+      "title": "",
+      "starred": false,
+      "small": true,
+      "shot": "2026-09-18",
+      "sha": "7fbe46a3b34c14552e51f15ffa01d755d2d2a59c",
+      "date": "2026-10-16T00:58:32.000Z"
     }
   ],
   "sports": [
