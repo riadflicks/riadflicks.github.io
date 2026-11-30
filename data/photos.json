@@ -13,7 +13,7 @@
     {
       "id": "mx3ihuuvf5c5a",
       "file": "photos/mx3ihuuvf5c5a.jpg",
-      "thumb": "photos/mx3ihuuvf5c5a-small.jpg",
+      "thumb": "photos/mx3ihuuvf5c5a-grid.jpg",
       "full": "photos/mx3ihuuvf5c5a-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -22,12 +22,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-10",
-      "date": "2026-11-12T15:24:29.000Z"
+      "date": "2026-11-12T15:24:29.000Z",
+      "small": true
     },
     {
       "id": "mx3ihuwf0swr1",
       "file": "photos/mx3ihuwf0swr1.jpg",
-      "thumb": "photos/mx3ihuwf0swr1-small.jpg",
+      "thumb": "photos/mx3ihuwf0swr1-grid.jpg",
       "full": "photos/mx3ihuwf0swr1-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -36,12 +37,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-10",
-      "date": "2026-11-12T15:24:29.000Z"
+      "date": "2026-11-12T15:24:29.000Z",
+      "small": true
     },
     {
       "id": "mx3ihuxzesjdp",
       "file": "photos/mx3ihuxzesjdp.jpg",
-      "thumb": "photos/mx3ihuxzesjdp-small.jpg",
+      "thumb": "photos/mx3ihuxzesjdp-grid.jpg",
       "full": "photos/mx3ihuxzesjdp-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -51,12 +53,13 @@
       "starred": false,
       "shot": "2026-11-10",
       "date": "2026-11-12T15:47:03.000Z",
-      "graphic": true
+      "graphic": true,
+      "small": true
     },
     {
       "id": "mx3ihv1688ix7",
       "file": "photos/mx3ihv1688ix7.jpg",
-      "thumb": "photos/mx3ihv1688ix7-small.jpg",
+      "thumb": "photos/mx3ihv1688ix7-grid.jpg",
       "full": "photos/mx3ihv1688ix7-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -65,12 +68,13 @@
       "title": "",
       "starred": true,
       "shot": "2026-11-10",
-      "date": "2026-11-12T15:24:31.000Z"
+      "date": "2026-11-12T15:24:31.000Z",
+      "small": true
     },
     {
       "id": "mx3ihv2q4f0fu",
       "file": "photos/mx3ihv2q4f0fu.jpg",
-      "thumb": "photos/mx3ihv2q4f0fu-small.jpg",
+      "thumb": "photos/mx3ihv2q4f0fu-grid.jpg",
       "full": "photos/mx3ihv2q4f0fu-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -79,12 +83,13 @@
       "title": "",
       "starred": true,
       "shot": "2026-11-10",
-      "date": "2026-11-12T15:24:37.000Z"
+      "date": "2026-11-12T15:24:37.000Z",
+      "small": true
     },
     {
       "id": "mx3ihv7ba5b5e",
       "file": "photos/mx3ihv7ba5b5e.jpg",
-      "thumb": "photos/mx3ihv7ba5b5e-small.jpg",
+      "thumb": "photos/mx3ihv7ba5b5e-grid.jpg",
       "full": "photos/mx3ihv7ba5b5e-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -93,12 +98,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-10",
-      "date": "2026-11-12T15:24:33.000Z"
+      "date": "2026-11-12T15:24:33.000Z",
+      "small": true
     },
     {
       "id": "mx3ihv99t4uri",
       "file": "photos/mx3ihv99t4uri.jpg",
-      "thumb": "photos/mx3ihv99t4uri-small.jpg",
+      "thumb": "photos/mx3ihv99t4uri-grid.jpg",
       "full": "photos/mx3ihv99t4uri-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -107,12 +113,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-10",
-      "date": "2026-11-12T15:24:30.000Z"
+      "date": "2026-11-12T15:24:30.000Z",
+      "small": true
     },
     {
       "id": "mx3ihvaeu8ba6",
       "file": "photos/mx3ihvaeu8ba6.jpg",
-      "thumb": "photos/mx3ihvaeu8ba6-small.jpg",
+      "thumb": "photos/mx3ihvaeu8ba6-grid.jpg",
       "full": "photos/mx3ihvaeu8ba6-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -121,12 +128,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-10",
-      "date": "2026-11-12T15:24:37.000Z"
+      "date": "2026-11-12T15:24:37.000Z",
+      "small": true
     },
     {
       "id": "mx3ihvboymekb",
       "file": "photos/mx3ihvboymekb.jpg",
-      "thumb": "photos/mx3ihvboymekb-small.jpg",
+      "thumb": "photos/mx3ihvboymekb-grid.jpg",
       "full": "photos/mx3ihvboymekb-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -135,12 +143,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-10",
-      "date": "2026-11-12T15:24:37.000Z"
+      "date": "2026-11-12T15:24:37.000Z",
+      "small": true
     },
     {
       "id": "mx3ihvd8dl9ay",
       "file": "photos/mx3ihvd8dl9ay.jpg",
-      "thumb": "photos/mx3ihvd8dl9ay-small.jpg",
+      "thumb": "photos/mx3ihvd8dl9ay-grid.jpg",
       "full": "photos/mx3ihvd8dl9ay-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -150,12 +159,13 @@
       "starred": false,
       "shot": "2026-11-10",
       "date": "2026-11-11T20:27:32.000Z",
-      "graphic": true
+      "graphic": true,
+      "small": true
     },
     {
       "id": "mx3ihvfbbpy2q",
       "file": "photos/mx3ihvfbbpy2q.jpg",
-      "thumb": "photos/mx3ihvfbbpy2q-small.jpg",
+      "thumb": "photos/mx3ihvfbbpy2q-grid.jpg",
       "full": "photos/mx3ihvfbbpy2q-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -164,12 +174,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-10",
-      "date": "2026-11-12T15:12:34.000Z"
+      "date": "2026-11-12T15:12:34.000Z",
+      "small": true
     },
     {
       "id": "mx3ionk9vt8jk",
       "file": "photos/mx3ionk9vt8jk.jpg",
-      "thumb": "photos/mx3ionk9vt8jk-small.jpg",
+      "thumb": "photos/mx3ionk9vt8jk-grid.jpg",
       "full": "photos/mx3ionk9vt8jk-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -179,12 +190,13 @@
       "starred": true,
       "shot": "2026-11-17",
       "date": "2026-11-18T20:17:11.000Z",
-      "graphic": true
+      "graphic": true,
+      "small": true
     },
     {
       "id": "mx3ionlxqjx9p",
       "file": "photos/mx3ionlxqjx9p.jpg",
-      "thumb": "photos/mx3ionlxqjx9p-small.jpg",
+      "thumb": "photos/mx3ionlxqjx9p-grid.jpg",
       "full": "photos/mx3ionlxqjx9p-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -193,12 +205,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-17",
-      "date": "2026-11-18T20:25:30.000Z"
+      "date": "2026-11-18T20:25:30.000Z",
+      "small": true
     },
     {
       "id": "mx3ionnh5s1du",
       "file": "photos/mx3ionnh5s1du.jpg",
-      "thumb": "photos/mx3ionnh5s1du-small.jpg",
+      "thumb": "photos/mx3ionnh5s1du-grid.jpg",
       "full": "photos/mx3ionnh5s1du-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -207,12 +220,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-17",
-      "date": "2026-11-18T20:25:30.000Z"
+      "date": "2026-11-18T20:25:30.000Z",
+      "small": true
     },
     {
       "id": "mx3ionp7g5fm1",
       "file": "photos/mx3ionp7g5fm1.jpg",
-      "thumb": "photos/mx3ionp7g5fm1-small.jpg",
+      "thumb": "photos/mx3ionp7g5fm1-grid.jpg",
       "full": "photos/mx3ionp7g5fm1-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -221,12 +235,13 @@
       "title": "",
       "starred": true,
       "shot": "2026-11-17",
-      "date": "2026-11-18T20:25:30.000Z"
+      "date": "2026-11-18T20:25:30.000Z",
+      "small": true
     },
     {
       "id": "mx3ionuh4mnlk",
       "file": "photos/mx3ionuh4mnlk.jpg",
-      "thumb": "photos/mx3ionuh4mnlk-small.jpg",
+      "thumb": "photos/mx3ionuh4mnlk-grid.jpg",
       "full": "photos/mx3ionuh4mnlk-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -235,12 +250,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-17",
-      "date": "2026-11-18T20:25:43.000Z"
+      "date": "2026-11-18T20:25:43.000Z",
+      "small": true
     },
     {
       "id": "mx3ionw4subvj",
       "file": "photos/mx3ionw4subvj.jpg",
-      "thumb": "photos/mx3ionw4subvj-small.jpg",
+      "thumb": "photos/mx3ionw4subvj-grid.jpg",
       "full": "photos/mx3ionw4subvj-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -249,12 +265,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-17",
-      "date": "2026-11-18T20:25:45.000Z"
+      "date": "2026-11-18T20:25:45.000Z",
+      "small": true
     },
     {
       "id": "mx3ionxyypn21",
       "file": "photos/mx3ionxyypn21.jpg",
-      "thumb": "photos/mx3ionxyypn21-small.jpg",
+      "thumb": "photos/mx3ionxyypn21-grid.jpg",
       "full": "photos/mx3ionxyypn21-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -263,12 +280,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-17",
-      "date": "2026-11-18T20:25:46.000Z"
+      "date": "2026-11-18T20:25:46.000Z",
+      "small": true
     },
     {
       "id": "mx3ionzj48ol0",
       "file": "photos/mx3ionzj48ol0.jpg",
-      "thumb": "photos/mx3ionzj48ol0-small.jpg",
+      "thumb": "photos/mx3ionzj48ol0-grid.jpg",
       "full": "photos/mx3ionzj48ol0-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -277,12 +295,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-17",
-      "date": "2026-11-18T20:25:51.000Z"
+      "date": "2026-11-18T20:25:51.000Z",
+      "small": true
     },
     {
       "id": "mx3ioo16532j5",
       "file": "photos/mx3ioo16532j5.jpg",
-      "thumb": "photos/mx3ioo16532j5-small.jpg",
+      "thumb": "photos/mx3ioo16532j5-grid.jpg",
       "full": "photos/mx3ioo16532j5-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -291,12 +310,13 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-17",
-      "date": "2026-11-18T20:25:51.000Z"
+      "date": "2026-11-18T20:25:51.000Z",
+      "small": true
     },
     {
       "id": "mx3ioo2y68d6l",
       "file": "photos/mx3ioo2y68d6l.jpg",
-      "thumb": "photos/mx3ioo2y68d6l-small.jpg",
+      "thumb": "photos/mx3ioo2y68d6l-grid.jpg",
       "full": "photos/mx3ioo2y68d6l-original.jpg",
       "w": 1638,
       "h": 2048,
@@ -305,7 +325,8 @@
       "title": "",
       "starred": false,
       "shot": "2026-11-17",
-      "date": "2026-11-18T20:23:53.000Z"
+      "date": "2026-11-18T20:23:53.000Z",
+      "small": true
     }
   ],
   "sports": [
