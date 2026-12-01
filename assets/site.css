@@ -213,3 +213,9 @@ dialog[open] .lb-video{opacity:1}
 @media (max-width:520px){.nav a{padding-inline:9px;font-size:13px}}
 .cta.more{display:block;margin:34px auto 0;border:0;font:inherit;font-weight:600;cursor:pointer}
 .cta.more[hidden]{display:none}
+
+/* the moving words are shown live during a filter change, not as a frozen picture */
+.band{view-transition-name:band}
+::view-transition-group(band){animation:none}
+::view-transition-old(band){display:none}
+::view-transition-new(band){animation:none}

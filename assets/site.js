@@ -128,9 +128,20 @@ function buildBand() {
 }
 
 // Photos glide to their new places when a filter changes (where the browser supports it)
+// Only the pictures on screen (and just past it) take part, so the browser has a few to move instead of dozens,
+// and the moving band of words is left out so it keeps running instead of freezing and jumping.
+function nameVisible() {
+  for (const t of document.querySelectorAll('.grid .tile[data-vt]')) {
+    const r = t.getBoundingClientRect();
+    t.style.viewTransitionName = r.bottom > -150 && r.top < innerHeight + 150 ? t.dataset.vt : '';
+  }
+}
 function change(update, box) {
-  const apply = () => { update(); render(true); box?.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); };
-  if (document.startViewTransition && !calm) document.startViewTransition(apply); else apply();
+  const apply = () => { update(); render(true); box?.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); nameVisible(); };
+  if (!document.startViewTransition || calm) return apply();
+  nameVisible();
+  const run = document.startViewTransition(apply);
+  run.finished.finally(() => document.querySelectorAll('.grid .tile').forEach(t => t.style.viewTransitionName = ''));
 }
 
 function filterRow(box, items, current, pick) {
@@ -273,7 +284,7 @@ function tiles(items, instant, picked, pickDay, from = 0, to = items.length) {
       d.onclick = () => pickDay(picked === p.shot ? '' : p.shot);
       b.append(d);
     }
-    b.style.viewTransitionName = 'p-' + p.id.replace(/[^\w-]/g, '');
+    b.dataset.vt = 'p-' + p.id.replace(/[^\w-]/g, '');
     if (instant) b.classList.add('in'); else seen.observe(b);
     b.style.setProperty('--r', (p.w / p.h || 1.5).toFixed(4));
     return b;
