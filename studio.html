@@ -71,7 +71,6 @@
       <video id="e-cover-video" muted playsinline preload="auto"></video>
       <input id="e-cover-time" type="range" min="0" max="1000" value="0" aria-label="Drag to choose the cover frame">
       <p id="e-cover-note" class="note"></p>
-      <button type="button" id="e-cover-use">Use this frame</button>
     </div>
     <div class="head"><button type="button" id="e-cancel">Cancel</button><button class="primary">Apply</button></div>
   </form>
@@ -80,11 +79,16 @@
   <form method="dialog">
     <h2 id="d-title">Game date</h2>
     <p id="d-note"></p>
+    <p id="d-need" class="need" role="alert" hidden></p>
+    <label>Sport <select id="d-tag"></select><input id="d-tag-new" placeholder="Type the sport or event" aria-label="New sport or event" hidden></label>
+    <div id="d-frames"></div>
     <div id="d-photos" class="thumbs"></div>
-    <button type="button" id="d-same" hidden></button>
-    <div id="d-from-box" hidden><label>Dates from the other photos <select id="d-from"></select></label></div>
-    <label>Game date <input id="shot" type="date"></label>
-    <div class="head"><button type="button" id="d-cancel">Cancel</button><button class="primary" id="d-add" autofocus>Add photos</button></div>
+    <div id="d-date">
+      <button type="button" id="d-same" hidden></button>
+      <div id="d-from-box" hidden><label>Dates from the other photos <select id="d-from"></select></label></div>
+      <label>Game date <input id="shot" type="date"></label>
+    </div>
+    <div class="head"><button type="button" id="d-cancel">Cancel</button><button class="primary" id="d-add">Add photos</button></div>
   </form>
 </dialog>
 <dialog id="dupes" aria-labelledby="u-title">
