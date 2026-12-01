@@ -106,3 +106,12 @@ dialog .pop.cal{margin-inline:auto}
 #f-art[hidden]{display:none}
 @media (max-width:520px){.tabs button:not(header button){padding:11px 4px;font-size:14px}}
 #f-art svg{width:1.1em;height:1.1em;vertical-align:-.18em;margin-right:.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+
+/* editing a video: pick its cover picture */
+#editor{max-height:calc(100dvh - 32px);overflow:auto}
+#e-cover{margin:16px 0}
+.cover-title{display:block;margin-bottom:8px}
+#e-cover video{display:block;width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#000}
+#e-cover input[type=range]{width:100%;margin:14px 0 4px;accent-color:#ba0c2f}
+#e-cover .note{margin:0 0 12px;font-size:.85rem;opacity:.75}
+.need{margin:0 0 12px;padding:10px 12px;border:1px solid var(--rose);border-radius:12px;background:rgba(186,12,47,.18)}

@@ -6,7 +6,8 @@ let cfg, branch, saved, draft, busy = false;
 const thumbURL = p => `https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/${branch}/${p.thumb}`;
 const pending = new Map(); // id -> {full, thumb, url} for photos not published yet
 
-function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').hidden = true, 9000); }
+function toast(msg, stay) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toast.t); if (!stay) toast.t = setTimeout(() => $('toast').hidden = true, 9000); }
+$('toast').onclick = () => $('toast').hidden = true;
 
 async function gh(path, options = {}, tries = 0) {
   const r = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}${path}`, {
@@ -25,11 +26,11 @@ async function gh(path, options = {}, tries = 0) {
       return gh(path, options, tries + 1);
     }
   }
-  if (!r.ok) {
-    const why = { 401: 'The access key is wrong or expired. Disconnect and paste a new one.', 403: 'GitHub refused. Check that the key has "Contents: Read and write", or wait a few minutes if you uploaded a lot.', 404: 'Not found. Check the username, repository name, and that the key can access that repository.' };
-    const err = new Error(why[r.status] || `GitHub error ${r.status}. Try again.`); err.status = r.status; throw err;
-  }
+  if (!r.ok) { const err = new Error(explain(r.status)); err.status = r.status; throw err; }
   return r.json();
+}
+function explain(status) {
+  return { 401: 'The access key is wrong or expired. Disconnect and paste a new one.', 403: 'GitHub refused. Check that the key has "Contents: Read and write", or wait a few minutes if you uploaded a lot.', 404: 'Not found. Check the username, repository name, and that the key can access that repository.', 413: 'The file is too big for GitHub.', 422: 'GitHub could not accept that file.' }[status] || `GitHub error ${status}. Try again.`;
 }
 
 const repoShas = new Map(); // path -> fingerprint of files already on the site
@@ -163,6 +164,8 @@ function drawFilters() {
 
 // One thumbnail per photo: tap it to select, tap the star to highlight
 const rethumbs = new Map(); // id -> { blob, url } smaller grid pictures waiting to be published
+const covers = new Map(); // id -> { view, thumb, url } new cover pictures for videos already on the site, waiting to be published
+let needing = false, cover = null; // the editor was opened because a sport is missing; the frame picked in the open editor
 const slow = () => draft.photos.filter(p => !p.small && !pending.has(p.id));
 $('speed').onclick = async () => {
   const todo = slow(); $('speed').disabled = true;
@@ -184,7 +187,7 @@ $('speed').onclick = async () => {
 function card(p, extra) {
   const isNew = pending.has(p.id);
   const name = [p.title, p.tag, p.shot].filter(Boolean).join(', ') || 'Photo';
-  const img = el('img', { alt: '', loading: 'lazy', src: isNew ? pending.get(p.id).url : rethumbs.get(p.id)?.url || thumbURL(p) });
+  const img = el('img', { alt: '', loading: 'lazy', src: isNew ? pending.get(p.id).url : covers.get(p.id)?.url || rethumbs.get(p.id)?.url || thumbURL(p) });
   const pick = el('button', { className: 'pick', type: 'button', ariaLabel: 'Select ' + name }, img);
   pick.setAttribute('aria-pressed', picked.has(p.id));
   pick.dataset.id = p.id;
@@ -201,7 +204,7 @@ function card(p, extra) {
   mute.setAttribute('aria-pressed', !!p.muted);
   mute.onclick = () => { if (p.muted) delete p.muted; else p.muted = true; render(); };
   const info = [p.tag, p.shot && new Date(p.shot + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })].filter(Boolean).join(', ');
-  const box = el('div', { className: 'card' + (isNew ? ' new' : '') }, pick, p.video ? mute : art, star, el('span', { className: 'info', textContent: (isNew ? 'New. ' : '') + (p.video ? (p.muted ? 'Video, muted. ' : 'Video. ') : '') + info }));
+  const box = el('div', { className: 'card' + (isNew ? ' new' : '') }, pick, p.video ? mute : art, star, el('span', { className: 'info', textContent: (isNew ? 'New. ' : '') + (isNew && !p.tag ? 'Needs a sport. ' : '') + (p.video ? (p.muted ? 'Video, muted. ' : 'Video. ') : '') + info }));
   if (extra) box.append(el('span', { className: 'dupe', textContent: 'Duplicate' }));
   return box;
 }
@@ -251,6 +254,8 @@ $('delsel').onclick = () => {
 // Edit: only the boxes you change are applied to the selected photos
 $('editsel').onclick = () => {
   const many = chosen().length > 1, first = chosen()[0];
+  needing = false; $('e-need').hidden = true;
+  setupCover(many ? null : first);
   const same = key => chosen().every(p => (p[key] || '') === (first[key] || '')) ? first[key] || '' : '';
   $('e-title').textContent = many ? `Edit ${picked.size} ${noun()}` : `Edit ${noun(1)}`;
   $('e-section').parentElement.hidden = filter.kind === 'video';
@@ -266,8 +271,52 @@ $('editsel').onclick = () => {
   $('editor').showModal();
 };
 $('e-cancel').onclick = () => $('editor').close();
-$('editor').querySelector('form').onsubmit = () => {
+// --- choosing the cover picture of a video: the frame people see before they press play
+let coverURL = '';
+function setupCover(p) {
+  const box = $('e-cover'), v = $('e-cover-video');
+  cover = null;
+  box.hidden = !(p && p.video);
+  if (coverURL) URL.revokeObjectURL(coverURL);
+  coverURL = '';
+  if (box.hidden) { v.removeAttribute('src'); return; }
+  $('e-cover-time').value = 0; $('e-cover-time').disabled = true; $('e-cover-use').disabled = true;
+  $('e-cover-note').textContent = 'Loading the video…';
+  coverURL = pending.has(p.id) ? URL.createObjectURL(pending.get(p.id).original) : '';
+  v.onloadedmetadata = () => { $('e-cover-time').disabled = false; $('e-cover-use').disabled = false; $('e-cover-note').textContent = 'Drag to a frame, then press Use this frame.'; };
+  v.onerror = () => $('e-cover-note').textContent = 'The video could not be loaded here. If you just published it, try again in a minute.';
+  v.src = coverURL || p.full; v.load();
+}
+$('e-cover-time').oninput = e => { const v = $('e-cover-video'); if (v.duration) v.currentTime = e.target.value / 1000 * v.duration; };
+$('e-cover-use').onclick = async () => {
+  const v = $('e-cover-video');
+  try {
+    if (!v.videoWidth) throw 0;
+    const c = el('canvas', { width: v.videoWidth, height: v.videoHeight });
+    c.getContext('2d').drawImage(v, 0, 0);
+    const img = new Image(); img.src = c.toDataURL('image/jpeg', .92); await img.decode();
+    cover = { view: await resize(img, 2560, .88), thumb: await resize(img, 1080, .8) };
+    $('e-cover-note').textContent = 'Cover picked. Press Apply to keep it.';
+  } catch { $('e-cover-note').textContent = 'Could not take a picture from that frame. Try another spot.'; }
+};
+function applyCover(p, c) {
+  const url = URL.createObjectURL(c.thumb.blob);
+  p.w = c.view.w; p.h = c.view.h;
+  if (pending.has(p.id)) { // not published yet: just swap the pictures that will be sent
+    const x = pending.get(p.id);
+    Object.assign(x, { view: c.view.blob, thumb: c.thumb.blob, url });
+    if (x.shas) x.shas[0] = x.shas[1] = null;
+    return;
+  }
+  const stamp = Date.now().toString(36); // a new name, so nobody sees the old picture from their browser's memory
+  p.file = `photos/${p.id}-c${stamp}.jpg`; p.thumb = `photos/${p.id}-c${stamp}-small.jpg`;
+  covers.set(p.id, { view: c.view.blob, thumb: c.thumb.blob, url });
+}
+$('editor').onclose = () => { needing = false; $('e-cover-video').pause(); if (coverURL) URL.revokeObjectURL(coverURL); coverURL = ''; };
+$('editor').querySelector('form').onsubmit = e => {
+  if (needing && chosen().some(p => !p.tag) && !sportValue('e-tag')) { e.preventDefault(); $('e-need').textContent = 'Choose a sport first.'; return; }
   const changed = id => $(id).value !== $(id).dataset.was;
+  if (cover && chosen().length === 1) applyCover(chosen()[0], cover);
   for (const p of chosen()) {
     if (changed('e-section') && $('e-section').value) { if ($('e-section').value === 'graphic' && !p.video) p.graphic = true; else delete p.graphic; }
     if (changed('e-cat') && $('e-cat').value) p.category = $('e-cat').value;
@@ -334,9 +383,10 @@ $('dater').querySelector('form').onsubmit = () => {
 function askDuplicates(added) {
   const extra = duplicates(), copies = added.filter(p => extra.has(p.id));
   if (!copies.length) return;
-  const one = copies.length === 1;
-  $('u-title').textContent = one ? 'Duplicate photo' : `${copies.length} duplicate photos`;
-  $('u-note').textContent = `${one ? 'This photo is' : 'These photos are'} already there. Replace the old ${one ? 'copy' : 'copies'}, or add ${one ? 'it' : 'them'} a second time?`;
+  const one = copies.length === 1, videos = copies.filter(p => p.video).length;
+  const kind = videos === copies.length ? 'video' : videos ? 'item' : 'photo';
+  $('u-title').textContent = one ? `Duplicate ${kind}` : `${copies.length} duplicate ${kind}s`;
+  $('u-note').textContent = `${one ? `This ${kind} is` : `These ${kind}s are`} already there. Replace the old ${one ? 'copy' : 'copies'}, or add ${one ? 'it' : 'them'} a second time?`;
   $('u-add').textContent = one ? 'Add' : 'Add all';
   $('u-photos').replaceChildren(...copies.map(p => el('img', { src: pending.get(p.id).url, alt: p.tag || 'Photo' })));
   const box = $('dupes');
@@ -503,7 +553,32 @@ async function addFiles(files, days) {
 }
 
 const base64 = blob => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = fail; r.readAsDataURL(blob); });
-const upload = async blob => (await gh('/git/blobs', { method: 'POST', body: { content: await base64(blob), encoding: 'base64' } })).sha;
+// Big videos are converted a slice at a time (a multiple of 3 bytes, so the pieces join up) and sent as they are,
+// instead of building one giant text copy. Progress shows while it goes, and a dropped connection is retried.
+async function upload(blob, label = 'Uploading') {
+  const parts = ['{"encoding":"base64","content":"'];
+  for (let at = 0; at < blob.size; at += 3 * 1024 * 1024) parts.push(await base64(blob.slice(at, at + 3 * 1024 * 1024)));
+  parts.push('"}');
+  const body = new Blob(parts, { type: 'application/json' });
+  for (let tries = 1; ; tries++) {
+    const done = await new Promise(ok => {
+      const x = new XMLHttpRequest();
+      x.open('POST', `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/git/blobs`);
+      x.setRequestHeader('Authorization', 'Bearer ' + cfg.token); x.setRequestHeader('Accept', 'application/vnd.github+json');
+      x.upload.onprogress = e => { if (e.lengthComputable && blob.size > 2e6) $('status').textContent = `${label}: ${Math.round(e.loaded / e.total * 100)}%`; };
+      x.onload = () => ok({ status: x.status, text: x.responseText, wait: Number(x.getResponseHeader('retry-after')) || 0 });
+      x.onerror = x.ontimeout = x.onabort = () => ok({ status: 0 });
+      x.send(body);
+    });
+    if (done.status === 201 || done.status === 200) return JSON.parse(done.text).sha;
+    const limited = (done.status === 403 || done.status === 429) && (done.wait || /rate limit/i.test(done.text));
+    if (tries >= 4 || (done.status && done.status < 500 && !limited)) {
+      const err = new Error(done.status ? explain(done.status) : 'the connection dropped while sending a large file'); err.status = done.status; throw err;
+    }
+    $('status').textContent = limited ? 'GitHub asked for a short pause. Carrying on soon, keep this page open.' : `${label}: the connection dropped, trying again (${tries} of 3)`;
+    await new Promise(ok => setTimeout(ok, (limited ? done.wait || 60 : 3 * tries) * 1000));
+  }
+}
 const entry = (path, sha) => ({ path, mode: '100644', type: 'blob', sha });
 
 // Apply only my changes on top of whatever is published now (e.g. edits from another device)
@@ -516,16 +591,47 @@ function merge(remote, c) {
   return { ...remote, settings: settingsChanged ? draft.settings : remote.settings, categories, photos };
 }
 
+// Every new photo and video needs a sport before it can go on the site
+function needSport(missing) {
+  const first = missing[0];
+  show(first.video ? 'video' : 'photo');
+  missing.filter(p => !!p.video === !!first.video).forEach(p => picked.add(p.id));
+  render();
+  $('editsel').onclick();
+  needing = true;
+  $('e-need').textContent = `Choose a sport for ${picked.size} new ${noun(picked.size)}. They can't be published without one.`;
+  $('e-need').hidden = false;
+  toast(`${missing.length} new ${missing.length === 1 ? 'item needs' : 'items need'} a sport before publishing.`);
+}
+
 async function publish() {
+  toast.t && clearTimeout(toast.t); $('toast').hidden = true;
+  const missing = changes().added.filter(p => !p.tag);
+  if (missing.length) return needSport(missing);
   busy = true; $('publish').disabled = true; $('app').inert = true;
   try {
     const c = changes(), files = [];
     let n = 0;
     for (const p of c.added) {
-      $('status').textContent = `Uploading ${++n} of ${c.added.length}`;
+      ++n;
       const x = pending.get(p.id);
-      x.shas ||= [await upload(x.view), await upload(x.thumb), await upload(x.original)];
+      x.shas ||= [];
+      for (const [i, key] of ['view', 'thumb', 'original'].entries()) {
+        const label = `Uploading ${n} of ${c.added.length}${key === 'original' && p.video ? ' (video)' : ''}`;
+        $('status').textContent = label;
+        x.shas[i] ||= await upload(x[key], label);
+      }
       files.push(entry(p.file, x.shas[0]), entry(p.thumb, x.shas[1]), entry(p.full, x.shas[2]));
+    }
+    // a new cover picture for a video that is already on the site
+    const recovered = c.edited.filter(p => covers.has(p.id)), stale = [];
+    for (const p of recovered) {
+      $('status').textContent = `Uploading cover picture ${recovered.indexOf(p) + 1} of ${recovered.length}`;
+      const x = covers.get(p.id);
+      x.shas ||= [await upload(x.view), await upload(x.thumb)];
+      files.push(entry(p.file, x.shas[0]), entry(p.thumb, x.shas[1]));
+      const was = saved.photos.find(s => s.id === p.id);
+      for (const path of [was.file, was.thumb]) if (path !== p.file && path !== p.thumb) stale.push(path);
     }
     const shrunk = c.edited.filter(p => rethumbs.has(p.id)), old = [];
     for (const p of shrunk) {
@@ -542,6 +648,7 @@ async function publish() {
       const here = new Set(json.photos.map(p => p.id));
       const deletions = c.removed.filter(p => here.has(p.id)).flatMap(p => [p.file, p.thumb, p.full].filter(Boolean).map(path => entry(path, null)));
       for (const p of json.photos) if (old.includes(p.thumb)) deletions.push(entry(p.thumb, null));
+      for (const path of stale) deletions.push(entry(path, null));
       const baseTree = (await gh(`/git/commits/${head}`)).tree.sha;
       const tree = await gh('/git/trees', { method: 'POST', body: { base_tree: baseTree, tree: [...files, ...deletions, { path: 'data/photos.json', mode: '100644', type: 'blob', content: JSON.stringify(next, null, 2) + '\n' }] } });
       const commit = await gh('/git/commits', { method: 'POST', body: { message: 'Update photos from Studio', tree: tree.sha, parents: [head] } });
@@ -551,10 +658,11 @@ async function publish() {
       break;
     }
     // New thumbnails are readable from the repository right away
-    pending.clear(); rethumbs.clear();
+    pending.clear(); rethumbs.clear(); covers.clear();
     toast('Published. Your site updates in a minute or two.');
   } catch (e) {
-    toast((e.message || 'Publishing failed.') + ' Your changes are still here.');
+    const where = $('status').textContent.replace(/:?\s*\d+%$/, '');
+    toast(`Publishing did not finish${where ? ` (${where})` : ''}: ${e instanceof TypeError || !e.message ? 'the connection dropped' : e.message} Your changes are still here. Press Publish to try again; anything already sent is kept. Tap this message to close it.`, true);
   }
   busy = false; $('publish').disabled = false; $('app').inert = false;
   render();
