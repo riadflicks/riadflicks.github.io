@@ -156,7 +156,7 @@ function showMore() {
 // Graphics do the same, nine at a time
 const ART_BATCH = 9;
 let artShown = ART_BATCH, artView = '';
-const artList = () => arrange(art.filter(p => !artDay || p.shot === artDay));
+const artList = () => arrange(art).filter(p => !artDay || p.shot === artDay);
 function showMoreArt() {
   const from = artShown, items = artList(); artShown += ART_BATCH;
   $('graphic-grid').append(...tiles(items, false, artDay, pickArtDay, from, artShown));
@@ -171,7 +171,7 @@ function render(instant) {
   const sports = cat === 'all' || cat === 'sports' ? data.sports || [] : [];
   const tags = [...new Set([...sports, ...inCat.map(p => p.tag).filter(Boolean)])];
   filterRow($('tags'), [['all', 'All'], ...tags.map(t => [t, t])], tag, v => tag = v);
-  list = arrange(inCat.filter(p => (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred) && (!photoDay || p.shot === photoDay)));
+  list = arrange(shots).filter(p => (cat === 'all' || p.category === cat) && (tag === 'all' || p.tag === tag) && (!onlyStar || p.starred) && (!photoDay || p.shot === photoDay));
   const now = [cat, tag, onlyStar, photoDay].join('|');
   if (now !== view) { view = now; shown = BATCH; }
   $('grid').replaceChildren(...tiles(list, instant, photoDay, pickPhotoDay, 0, shown));
@@ -181,15 +181,15 @@ function render(instant) {
   $('graphic-grid').replaceChildren(...tiles(artList(), instant, artDay, pickArtDay, 0, artShown));
   $('more-art').hidden = artList().length <= artShown;
   dayMenu($('art-day'), art.map(p => p.shot), artDay, pickArtDay);
-  $('video-grid').replaceChildren(...tiles(arrange(clips.filter(p => !clipDay || p.shot === clipDay)), instant, clipDay, pickClipDay));
+  $('video-grid').replaceChildren(...tiles(arrange(clips).filter(p => !clipDay || p.shot === clipDay), instant, clipDay, pickClipDay));
   dayMenu($('clip-day'), clips.map(p => p.shot), clipDay, pickClipDay);
   $('note').hidden = list.length > 0;
   $('note').textContent = !shots.length ? 'No photos posted yet. Check back soon.' : tag !== 'all' && !inCat.some(p => p.tag === tag) ? `${tag} photos are coming soon.` : 'No photos match these filters. Choose a different one.';
 }
 
-// Pictures from the same game date are kept apart in the grids. There is one order for every size, so
-// changing size only moves pictures up or down and never reshuffles them. It is remembered, so "Show more"
-// and repeat visits to a filter keep it too.
+// Pictures from the same game date are kept apart in the grids. There is one order for every size and every
+// filter: changing size only moves pictures up or down, and a filter only takes pictures out and closes the gaps.
+// That order is built so that Highlights alone, or one sport alone, also comes out with dates kept apart.
 const arranged = new Map();
 // rows are 1, 2, 3 or 5 wide, so these gaps are the pictures beside and above. Beside matters most.
 const GAPS = [[1, 1000], [2, 100], [3, 100], [5, 50]];
@@ -201,25 +201,59 @@ function arrange(items) {
 // With only a few dates showing, not every gap can be kept, so this takes the order with the fewest repeats
 function spaced(items) {
   let best = [], low = Infinity;
-  for (let attempt = 0; attempt < 200 && low >= 50; attempt++) {
+  // a sport shot on a single date can't be spread out when it is shown on its own
+  const dates = new Map();
+  for (const p of items) if (p.tag && p.shot) dates.set(p.tag, (dates.get(p.tag) || new Set()).add(p.shot));
+  for (let attempt = 0; attempt < 40 && low >= 50; attempt++) {
     const groups = new Map(), out = [];
     for (const p of items) { const d = p.shot || p.id; groups.has(d) ? groups.get(d).push(p) : groups.set(d, [p]); }
-    let total = 0;
+    let total = 0, star = ''; // date of the highlight placed last
+    const sport = new Map(); // date of the picture placed last for each sport
     while (out.length < items.length) {
       const i = out.length;
       // a third picture of one sport in a row is only a tie-breaker
       const cost = p => GAPS.reduce((sum, [gap, weight]) => sum + (p.shot && out[i - gap]?.shot === p.shot ? weight : 0), 0)
+        // who it would sit beside with only highlights showing, or only its sport
+        + (p.starred && p.shot && p.shot === star ? 500 : 0)
+        + (p.shot && dates.get(p.tag)?.size > 1 && sport.get(p.tag) === p.shot ? 500 : 0)
         + (p.tag && out[i - 1]?.tag === p.tag && out[i - 2]?.tag === p.tag ? 1 : 0);
       const open = [...groups.values()].filter(g => g.length).map(g => [g, cost(g[0])]);
       const min = Math.min(...open.map(o => o[1])), fit = open.filter(o => o[1] === min);
       // dates with more pictures left go more often, so one date doesn't pile up at the end
       let n = Math.random() * fit.reduce((sum, [g]) => sum + g.length ** 2, 0);
       const [group] = fit.find(([g]) => (n -= g.length ** 2) < 0) || fit[0];
-      out.push(group.shift()); total += min;
+      const next = group.shift();
+      if (next.starred) star = next.shot;
+      sport.set(next.tag, next.shot);
+      out.push(next); total += min;
     }
     if (total < low) { low = total; best = out; }
   }
-  return best;
+  return low >= 50 ? tidy(best, dates) : best;
+}
+// Clears up what is left over by trading places, keeping a trade only if it doesn't add repeats
+function tidy(order, dates) {
+  const score = () => {
+    let total = 0, star = '';
+    const sport = new Map(), at = [];
+    order.forEach((p, i) => {
+      let cost = GAPS.reduce((sum, [gap, weight]) => sum + (p.shot && order[i - gap]?.shot === p.shot ? weight : 0), 0)
+        + (p.starred && p.shot && p.shot === star ? 500 : 0)
+        + (p.shot && dates.get(p.tag)?.size > 1 && sport.get(p.tag) === p.shot ? 500 : 0);
+      if (p.starred) star = p.shot;
+      sport.set(p.tag, p.shot);
+      if (cost) { total += cost; at.push(i); }
+    });
+    return { total, at };
+  };
+  let now = score();
+  for (let tries = 0; tries < 4000 && now.at.length; tries++) {
+    const i = now.at[Math.floor(Math.random() * now.at.length)], j = Math.floor(Math.random() * order.length);
+    [order[i], order[j]] = [order[j], order[i]];
+    const next = score();
+    if (next.total <= now.total) now = next; else [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
 }
 
 // Each tile holds two buttons: the photo itself, and its date (which filters to that day)

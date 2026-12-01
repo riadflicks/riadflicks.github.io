@@ -40,3 +40,11 @@ dialog,.publish,.toast,.pop{background:linear-gradient(180deg,rgba(255,255,255,.
 .pop .option[aria-pressed=true]:not(header button),.pop .cal-day[aria-pressed=true]:not(header button){background:var(--lg-red)}
 .card .star,.card .art{background:var(--lg-dark);border:1px solid var(--lg-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 10px rgba(0,0,0,.3)}
 .card .star[aria-pressed=true],.card .art[aria-pressed=true]{background:var(--lg-red)}
+
+/* scroll cue: a small glass capsule with a line that drifts down, in place of the old button */
+.intro .scroll{display:block;position:relative;width:44px;height:68px;margin:30px 0 0;border-radius:99px;background:var(--lg);border:1px solid var(--lg-line);box-shadow:var(--lg-lit);text-decoration:none;animation:rise 1.6s 1s var(--ease) both}
+.intro .scroll i{position:absolute;left:50%;top:14px;width:2px;height:14px;margin-left:-1px;border-radius:2px;background:linear-gradient(#fff,rgba(255,255,255,0));animation:cue 3.2s 2.6s cubic-bezier(.65,0,.35,1) infinite}
+.intro .scroll:hover{transform:translateY(3px);box-shadow:var(--lg-lit),0 12px 26px rgba(0,0,0,.35)}
+@keyframes cue{0%{transform:translateY(0);opacity:0}25%{opacity:1}70%{transform:translateY(26px);opacity:0}100%{transform:translateY(26px);opacity:0}}
+@media (max-width:900px){.intro .scroll{margin-inline:auto}}
+@media (prefers-reduced-motion:reduce){.intro .scroll i{animation:none;opacity:.8;top:20px}}
