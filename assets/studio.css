@@ -115,3 +115,9 @@ dialog .pop.cal{margin-inline:auto}
 #e-cover input[type=range]{width:100%;margin:14px 0 4px;accent-color:#ba0c2f}
 #e-cover .note{margin:0 0 12px;font-size:.85rem;opacity:.75}
 .need{margin:0 0 12px;padding:10px 12px;border:1px solid var(--rose);border-radius:12px;background:rgba(186,12,47,.18)}
+
+#dater{max-height:calc(100dvh - 32px);overflow:auto}
+#d-frames .frame{margin:12px 0}
+#d-frames .frame span{display:block;margin-bottom:6px}
+#d-frames video{display:block;width:100%;max-height:30vh;object-fit:contain;border-radius:12px;background:#000}
+#d-frames input[type=range]{width:100%;margin:10px 0 0;accent-color:#ba0c2f}

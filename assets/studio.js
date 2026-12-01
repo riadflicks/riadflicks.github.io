@@ -275,29 +275,31 @@ $('e-cancel').onclick = () => $('editor').close();
 let coverURL = '';
 function setupCover(p) {
   const box = $('e-cover'), v = $('e-cover-video');
-  cover = null;
+  cover = null; moved = false;
   box.hidden = !(p && p.video);
   if (coverURL) URL.revokeObjectURL(coverURL);
   coverURL = '';
   if (box.hidden) { v.removeAttribute('src'); return; }
-  $('e-cover-time').value = 0; $('e-cover-time').disabled = true; $('e-cover-use').disabled = true;
+  $('e-cover-time').value = 0; $('e-cover-time').disabled = true;
   $('e-cover-note').textContent = 'Loading the video…';
   coverURL = pending.has(p.id) ? URL.createObjectURL(pending.get(p.id).original) : '';
-  v.onloadedmetadata = () => { $('e-cover-time').disabled = false; $('e-cover-use').disabled = false; $('e-cover-note').textContent = 'Drag to a frame, then press Use this frame.'; };
+  v.onloadedmetadata = () => { $('e-cover-time').disabled = false; $('e-cover-note').textContent = 'Drag to the frame people should see, then press Apply.'; };
   v.onerror = () => $('e-cover-note').textContent = 'The video could not be loaded here. If you just published it, try again in a minute.';
   v.src = coverURL || p.full; v.load();
 }
-$('e-cover-time').oninput = e => { const v = $('e-cover-video'); if (v.duration) v.currentTime = e.target.value / 1000 * v.duration; };
-$('e-cover-use').onclick = async () => {
+// Dragging the slider picks the frame by itself: whatever is on screen when Apply is pressed becomes the cover
+let moved = false;
+$('e-cover-time').oninput = e => { const v = $('e-cover-video'); if (v.duration) { moved = true; v.currentTime = e.target.value / 1000 * v.duration; } };
+$('e-cover-video').onseeked = async () => {
   const v = $('e-cover-video');
+  if (!moved || !v.videoWidth) return;
   try {
-    if (!v.videoWidth) throw 0;
     const c = el('canvas', { width: v.videoWidth, height: v.videoHeight });
     c.getContext('2d').drawImage(v, 0, 0);
     const img = new Image(); img.src = c.toDataURL('image/jpeg', .92); await img.decode();
     cover = { view: await resize(img, 2560, .88), thumb: await resize(img, 1080, .8) };
-    $('e-cover-note').textContent = 'Cover picked. Press Apply to keep it.';
-  } catch { $('e-cover-note').textContent = 'Could not take a picture from that frame. Try another spot.'; }
+    $('e-cover-note').textContent = 'This frame will be the cover. Press Apply.';
+  } catch { cover = null; $('e-cover-note').textContent = 'Could not take a picture from that frame. Try another spot.'; }
 };
 function applyCover(p, c) {
   const url = URL.createObjectURL(c.thumb.blob);
@@ -343,40 +345,65 @@ async function askDate(files) {
   if (!files.length || waiting) return;
   const batch = waiting = { files };
   const dates = batch.dates = await Promise.all(files.map(f => isVideo(f) ? '' : shotDate(f))); // videos are always asked about
-  const undated = files.filter((file, i) => !dates[i]);
-  if (!undated.length) { waiting = null; return addFiles(files, dates); }
+  const undated = files.filter((file, i) => !dates[i]), videos = files.filter(isVideo);
+  if (!undated.length && !videos.length && sportValue('tag')) { waiting = null; return addFiles(files, dates); }
   const count = n => `${n} ${n === 1 ? 'file' : 'files'}`, rest = files.length - undated.length;
-  $('d-title').textContent = `${count(undated.length)} with no date`;
-  $('d-note').textContent = 'Pick the game date, or leave it blank.' + (rest ? ` The other ${count(rest)} already ${rest === 1 ? 'has its' : 'have their'} camera date.` : '');
+  $('d-title').textContent = `Add ${count(files.length)}`;
+  $('d-note').textContent = [undated.length ? 'Pick the game date, or leave it blank.' + (rest ? ` The other ${count(rest)} already ${rest === 1 ? 'has its' : 'have their'} camera date.` : '') : '', 'Choose a sport. Every new photo and video needs one.', videos.length ? 'Drag each video to the frame people should see before they press play.' : ''].filter(Boolean).join(' ');
   $('d-add').textContent = `Add ${count(files.length)}`;
-  $('d-photos').replaceChildren(...undated.map(file => {
-    if (isVideo(file)) return el('video', { src: URL.createObjectURL(file) + '#t=0.5', muted: true, preload: 'metadata', playsInline: true });
+  $('d-need').hidden = true;
+  $('d-photos').replaceChildren(...undated.filter(f => !isVideo(f)).map(file => {
     const img = el('img', { src: URL.createObjectURL(file), alt: file.name });
     img.onload = img.onerror = () => URL.revokeObjectURL(img.src);
     return img;
   }));
+  // a frame picker for every video
+  batch.frames = new Map();
+  $('d-frames').replaceChildren(...videos.map(file => {
+    const v = el('video', { src: URL.createObjectURL(file), muted: true, preload: 'auto', playsInline: true });
+    const range = el('input', { type: 'range', min: 0, max: 1000, value: 0, disabled: true, ariaLabel: 'Drag to choose the cover frame' });
+    v.onloadedmetadata = () => { range.disabled = false; v.currentTime = Math.min(1, (v.duration || 2) / 2); range.value = Math.round(v.currentTime / (v.duration || 1) * 1000); };
+    range.oninput = () => { if (v.duration) v.currentTime = range.value / 1000 * v.duration; batch.frames.set(file, v); };
+    batch.frames.set(file, v);
+    return el('div', { className: 'frame' }, el('span', { textContent: videos.length > 1 ? file.name : 'Cover picture' }), v, range);
+  }));
+  $('d-date').hidden = !undated.length;
+  sportList('d-tag', sportValue('tag'), 'Choose a sport');
   $('shot').value = '';
   // dates the camera saved on the rest of this batch: one tap if there is one, a list if there are more
   const others = [...new Set(dates.filter(Boolean))].sort().reverse(), named = d => calendar.text({ value: d });
   $('d-same').hidden = others.length !== 1;
   if (others.length === 1) {
     $('d-same').textContent = `Use date from other photos: ${named(others[0])}`;
-    $('d-same').onclick = () => { $('shot').value = others[0]; $('dater').querySelector('form').requestSubmit($('d-add')); };
+    $('d-same').onclick = () => { $('shot').value = others[0]; syncFields(); };
   }
   $('d-from-box').hidden = others.length < 2;
   $('d-from').replaceChildren(el('option', { value: '', textContent: 'Choose a date' }), ...others.map(d => el('option', { value: d, textContent: `${named(d)} (${count(dates.filter(x => x === d).length)})` })));
   $('d-from').value = '';
   $('d-from').onchange = () => { $('shot').value = $('d-from').value; syncFields(); };
-  $('shot').onchange = () => { $('d-from').value = others.includes($('shot').value) ? $('shot').value : ''; syncFields(); };
+  $('shot').onchange = () => { $('d-from').value = others.includes($('shot').value) ? $('d-from').value : ''; syncFields(); };
   syncFields();
   $('dater').showModal();
 }
 $('d-cancel').onclick = () => $('dater').close();
-$('dater').onclose = () => { waiting = null; };
-$('dater').querySelector('form').onsubmit = () => {
+$('dater').onclose = () => { $('d-frames').querySelectorAll('video').forEach(v => URL.revokeObjectURL(v.src)); waiting = null; };
+$('dater').querySelector('form').onsubmit = async e => {
+  e.preventDefault();
+  const sport = sportValue('d-tag');
+  if (!sport) { $('d-need').textContent = 'Choose a sport first. Every new photo and video needs one.'; $('d-need').hidden = false; return; }
   readyAudio();
-  const { files, dates } = waiting, day = $('shot').value;
-  addFiles(files, dates.map(d => d || day));
+  const { files, dates, frames } = waiting, day = $('shot').value, picks = new Map();
+  for (const [file, v] of frames) { // the frame on screen, for videos whose slider was moved or that loaded
+    try {
+      if (!v.videoWidth) continue;
+      const c = el('canvas', { width: v.videoWidth, height: v.videoHeight });
+      c.getContext('2d').drawImage(v, 0, 0);
+      const img = new Image(); img.src = c.toDataURL('image/jpeg', .92); await img.decode(); picks.set(file, img);
+    } catch {}
+  }
+  $('tag').value = [...$('tag').options].some(o => o.value === sport) ? sport : $('tag').value;
+  $('dater').close();
+  addFiles(files, dates.map(d => d || day), sport, picks);
 };
 
 // A photo that is already there: replace the old copy, keep both, or leave it as it was
@@ -509,7 +536,7 @@ async function shrinkVideo(file, src, progress) {
   }
 }
 
-async function addFiles(files, days) {
+async function addFiles(files, days, sport = sportValue('tag'), picks = new Map()) {
   const bad = [], big = [];
   let shrunk = 0;
   $('files').disabled = true;
@@ -527,7 +554,7 @@ async function addFiles(files, days) {
         } catch { big.push(`${file.name} (${Math.round(file.size / 1e6)} MB)`); URL.revokeObjectURL(src); continue; }
       }
       let img;
-      if (video) img = await coverFrame(src); else { img = new Image(); img.src = src; await img.decode(); }
+      if (video) img = picks.get(file) || await coverFrame(src); else { img = new Image(); img.src = src; await img.decode(); }
       const view = await resize(img, 2560, .88), thumb = await resize(img, 1080, .8);
       const ext = !smaller && /\.mov$/i.test(file.name) ? 'mov' : 'mp4';
       const original = video ? { blob: new Blob([cleanVideo(new Uint8Array(await (smaller || file).arrayBuffer()))], { type: ext === 'mov' ? 'video/quicktime' : 'video/mp4' }), ext }
@@ -536,7 +563,7 @@ async function addFiles(files, days) {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       const shot = days[count - 1], sha = await fingerprint(smaller ? file : original.blob);
       pending.set(id, { view: view.blob, original: original.blob, thumb: thumb.blob, url: URL.createObjectURL(thumb.blob) });
-      draft.photos.push({ id, file: `photos/${id}.jpg`, thumb: `photos/${id}-small.jpg`, full: `photos/${id}-original.${original.ext}`, w: view.w, h: view.h, category: $('cat').value, tag: sportValue('tag'), title: '', starred: false, ...(video && { video: true }), small: true, shot, sha, date: new Date(file.lastModified).toISOString() });
+      draft.photos.push({ id, file: `photos/${id}.jpg`, thumb: `photos/${id}-small.jpg`, full: `photos/${id}-original.${original.ext}`, w: view.w, h: view.h, category: $('cat').value, tag: sport, title: '', starred: false, ...(video && { video: true }), small: true, shot, sha, date: new Date(file.lastModified).toISOString() });
     } catch { bad.push(file.name); }
     URL.revokeObjectURL(src);
   }
@@ -571,9 +598,10 @@ async function upload(blob, label = 'Uploading') {
       x.send(body);
     });
     if (done.status === 201 || done.status === 200) return JSON.parse(done.text).sha;
+    let why = ''; try { why = JSON.parse(done.text).message || ''; } catch {}
     const limited = (done.status === 403 || done.status === 429) && (done.wait || /rate limit/i.test(done.text));
     if (tries >= 4 || (done.status && done.status < 500 && !limited)) {
-      const err = new Error(done.status ? explain(done.status) : 'the connection dropped while sending a large file'); err.status = done.status; throw err;
+      const err = new Error(done.status ? `${explain(done.status)}${why ? ` GitHub says: "${why.slice(0, 140)}".` : ''} (file ${(blob.size / 1e6).toFixed(1)} MB)` : 'the connection dropped while sending a large file'); err.status = done.status; throw err;
     }
     $('status').textContent = limited ? 'GitHub asked for a short pause. Carrying on soon, keep this page open.' : `${label}: the connection dropped, trying again (${tries} of 3)`;
     await new Promise(ok => setTimeout(ok, (limited ? done.wait || 60 : 3 * tries) * 1000));
