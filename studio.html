@@ -60,11 +60,19 @@
 <dialog id="editor" aria-labelledby="e-title">
   <form method="dialog">
     <h2 id="e-title">Edit</h2>
+    <p id="e-need" class="need" role="alert" hidden></p>
     <label>Section <select id="e-section"><option value="" disabled>Mixed</option><option value="photo">Photo</option><option value="graphic">Graphic</option></select></label>
     <label>Sport <select id="e-tag"></select><input id="e-tag-new" placeholder="Type the sport or event" aria-label="New sport or event" hidden></label>
     <label>Game date <input id="e-shot" type="date"></label>
     <label>Type <select id="e-cat"></select></label>
     <label>Caption <input id="e-caption"></label>
+    <div id="e-cover" hidden>
+      <span class="cover-title">Cover picture</span>
+      <video id="e-cover-video" muted playsinline preload="auto"></video>
+      <input id="e-cover-time" type="range" min="0" max="1000" value="0" aria-label="Drag to choose the cover frame">
+      <p id="e-cover-note" class="note"></p>
+      <button type="button" id="e-cover-use">Use this frame</button>
+    </div>
     <div class="head"><button type="button" id="e-cancel">Cancel</button><button class="primary">Apply</button></div>
   </form>
 </dialog>
