@@ -827,11 +827,11 @@
     },
     {
       "id": "mx3lp52ndxja7",
-      "file": "photos/mx3lp52ndxja7.jpg",
-      "thumb": "photos/mx3lp52ndxja7-small.jpg",
+      "file": "photos/mx3lp52ndxja7-cmx5ae2hb.jpg",
+      "thumb": "photos/mx3lp52ndxja7-cmx5ae2hb-small.jpg",
       "full": "photos/mx3lp52ndxja7-original.mp4",
-      "w": 1440,
-      "h": 2560,
+      "w": 1080,
+      "h": 1920,
       "category": "sports",
       "tag": "Soccer",
       "title": "",
@@ -1294,6 +1294,23 @@
       "shot": "2026-09-18",
       "sha": "7fbe46a3b34c14552e51f15ffa01d755d2d2a59c",
       "date": "2026-10-16T00:58:32.000Z"
+    },
+    {
+      "id": "mx5ffzjq970pb",
+      "file": "photos/mx5ffzjq970pb.jpg",
+      "thumb": "photos/mx5ffzjq970pb-small.jpg",
+      "full": "photos/mx5ffzjq970pb-original.mp4",
+      "w": 1080,
+      "h": 1920,
+      "category": "sports",
+      "tag": "Basketball",
+      "title": "",
+      "starred": false,
+      "video": true,
+      "small": true,
+      "shot": "2026-11-17",
+      "sha": "764afb04e42947c577afe5d908a51771a21c5aa0",
+      "date": "2026-12-02T01:06:52.000Z"
     }
   ],
   "sports": [
